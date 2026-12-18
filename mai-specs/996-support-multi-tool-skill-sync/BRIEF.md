@@ -2,7 +2,7 @@
 
 | 项 | 值 |
 |---|---|
-| Phase | dev |
+| Phase | done |
 | Profile | standard |
 | 优先级 | P1 |
 | 负责人 | 本机 Git 用户 |
@@ -25,3 +25,8 @@
 
 - [素材索引](context/_INDEX.md)
 - [技术方案](design/TECH_DESIGN.md) · [审阅版](design/TECH_DESIGN.html) · [设计评审](review/design_review.md)
+- [验收记录](test/TEST_PLAN.md) · [代码复评](review/code_review.md) · [实施清单](../../openspec/changes/support-multi-tool-skill-sync/tasks.md)
+
+## 交付
+
+2026-12-18 完成登记、清单和多目标分发。设计与代码复评的问题已修复。69 项自动测试与 11 个业务用例通过，浏览器覆盖桌面和模拟触屏。测试使用临时目录，未验证第三方工具加载。

@@ -22,6 +22,8 @@ import { Header, Hero } from './Header'
 import { useCapture } from './Capture'
 import { useProgress, snippet } from './Reuse'
 import { Stats } from './Stats'
+import { SkillTools } from './SkillTools'
+import './skill-tools.css'
 import { SkillSync } from './SkillSync'
 import { TrashDialog } from './TrashDialog'
 import { SkillFiles } from './FileReview'
@@ -419,7 +421,8 @@ function App() {
           </div>
         </footer>
       )}
-      {(modal?.mode === 'import' || modal?.mode === 'export') && (
+      {modal?.mode === 'tools' && <SkillTools close={close} />}
+      {(modal?.mode === 'import' || modal?.mode === 'export' || modal?.mode === 'multi') && (
         <SkillSync direction={modal.mode} close={close} refresh={load} />
       )}
       {(modal?.mode === 'scanRules' || modal?.mode === 'markdown') && (

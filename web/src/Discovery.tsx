@@ -1,5 +1,13 @@
 import { type RefObject, useState, useEffect } from 'react'
-import { Blocks, ScanLine, Upload, SquareCheckBig, Trash2, ArchiveRestore } from 'lucide-react'
+import {
+  Settings2,
+  Blocks,
+  ScanLine,
+  Upload,
+  SquareCheckBig,
+  Trash2,
+  ArchiveRestore,
+} from 'lucide-react'
 import {
   BarChart3,
   Layers3,
@@ -241,9 +249,17 @@ export function Results({
                     <Blocks />
                     Skills <span>{notes.filter((n) => kind(n) === 'skills').length}</span>
                   </button>
+                  <button onClick={() => actions.manage({ mode: 'tools' })}>
+                    <Settings2 />
+                    管理工具
+                  </button>
                   <button onClick={() => actions.manage({ mode: 'import' })}>
                     <ScanLine />
                     扫描本机 Skill
+                  </button>
+                  <button onClick={() => actions.manage({ mode: 'multi' })}>
+                    <Upload />
+                    同步到工具
                   </button>
                   <button onClick={() => actions.manage({ mode: 'export' })}>
                     <Upload />

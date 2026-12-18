@@ -9,12 +9,12 @@
 
 | 需求 | 标题 | 规格 | 优先级 | 说明 |
 |---|---|---|---|---|
-| 996 | [跨工具 Skill 管理](996-support-multi-tool-skill-sync/BRIEF.md) | standard | P1 | 统一扫描、按来源收录和多目标分发，支持自定义工具 |
 
 ## 已完成
 
 | 需求 | 标题 | 规格 | 优先级 | 说明 |
 |---|---|---|---|---|
+| 996 | [跨工具 Skill 管理](996-support-multi-tool-skill-sync/BRIEF.md) | standard | P1 | 统一扫描、按来源收录和多目标分发，支持自定义工具 |
 | 997 | [Agent 规则与上下文资产](997-add-rules-and-context-assets/BRIEF.md) | standard | P1 | 管理规则与背景资料，选择导入 Markdown，组合规则、上下文和提示词后复制 |
 | 998 | [选择同步 Skill 与资产回收站](998-add-selective-skill-sync/BRIEF.md) | standard | P1 | 按需收录或导出完整 Skill，支持六类资产删除、恢复与彻底删除 |
 | 999 | [个人 AI 实践经验库管理体验升级](999-upgrade-playbook-management/BRIEF.md) | standard | P1 | 以本地 Markdown 共享 Web 与 Codex 的分类、检索、阅读、草稿和整理流程 |

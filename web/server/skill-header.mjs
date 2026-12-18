@@ -4,7 +4,7 @@ import { check } from './files.mjs'
 export const isSlug = (name) => typeof name === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
 
 // Parse only the YAML header. Never emit YAML or interpret the rest of the package.
-export function skillHeader(text, name) {
+export function skillHeader(text, name, fallback = '未填写') {
   const header = text.match(/^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/)
   check(header, '缺少完整的 SKILL.md 文件头')
   let fields
@@ -25,5 +25,5 @@ export function skillHeader(text, name) {
     fields.description == null || typeof fields.description === 'string',
     'Skill 描述必须是文本',
   )
-  return fields.description?.trim() || '未填写'
+  return fields.description?.trim() || fallback
 }

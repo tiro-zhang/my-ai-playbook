@@ -1,0 +1,214 @@
+.asset-tools .sync-tools,
+.tool-row,
+.tool-actions,
+.matrix-controls,
+.matrix-switch,
+.target-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.asset-tools .sync-tools {
+  gap: 3px;
+  min-width: 0;
+}
+.tool-row {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+}
+.tool-row > div:first-of-type {
+  flex: 1;
+  min-width: 130px;
+  overflow-wrap: anywhere;
+}
+.tool-row small {
+  display: block;
+  margin-top: 4px;
+}
+.tool-icon {
+  background: var(--light-blue);
+  color: var(--blue);
+  border-radius: 12px;
+  font-weight: 650;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+}
+.tool-perm,
+.tool-actions button {
+  font-size: 13px;
+}
+.tool-perm {
+  color: var(--muted);
+}
+.tool-actions {
+  margin-left: auto;
+}
+.tool-summary,
+.tool-form {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+  margin: 8px auto 22px;
+}
+.tool-form label {
+  font-weight: 550;
+}
+.tool-form input:not([type='checkbox']),
+.tool-form select,
+.matrix-controls :is(select, input) {
+  border: 1px solid var(--field);
+  border-radius: 9px;
+  background: white;
+  min-height: 40px;
+  padding: 8px 10px;
+  max-width: 100%;
+}
+.tool-form input:not([type='checkbox']),
+.tool-form select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.matrix-switch,
+.target-head {
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.matrix-controls {
+  margin: 15px 0;
+}
+.matrix-controls input {
+  flex: 1;
+  min-width: 120px;
+}
+.skill-matrix {
+  overflow: auto;
+  max-height: 44dvh;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.skill-matrix table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+.skill-matrix th,
+.skill-matrix td {
+  padding: 10px;
+  background: white;
+  min-width: 125px;
+  max-width: 210px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.skill-matrix th {
+  background: var(--faint);
+}
+.skill-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.skill-matrix tr th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 160px;
+}
+.skill-matrix thead tr th:first-child {
+  z-index: 3;
+}
+.skill-matrix button {
+  display: block;
+  padding: 6px 9px;
+  border-radius: 7px;
+  margin: 3px 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.skill-matrix button[aria-pressed='true'] {
+  outline: 2px solid var(--blue);
+}
+.skill-matrix small {
+  display: block;
+}
+.inventory-detail {
+  margin: 12px 0;
+  padding: 16px;
+  background: var(--faint);
+  border-radius: 12px;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.inventory-detail .link {
+  float: right;
+}
+.inventory-detail p,
+.inventory-detail label {
+  display: block;
+  margin: 8px 0;
+}
+.skill-destination + .skill-destination {
+  margin-top: 18px;
+}
+.skill-destination > .manage-sub,
+.target-head {
+  margin-bottom: 8px;
+}
+.manage-panel .sync-source fieldset {
+  flex: 1;
+}
+.manage-panel .sync-source label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .tool-row {
+    gap: 8px;
+  }
+  .tool-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .tool-actions button {
+    min-height: 36px;
+  }
+  .skill-matrix :is(table, tbody, tr, th, td) {
+    display: block;
+    width: 100%;
+    max-width: none;
+  }
+  .skill-matrix thead {
+    display: none;
+  }
+  .skill-matrix tr th:first-child {
+    position: static;
+  }
+  .skill-matrix td {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .skill-matrix td:before {
+    content: attr(data-label);
+    flex: 1;
+    color: var(--muted);
+  }
+  .manage-panel .sync-source fieldset {
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .manage-panel .sync-source label {
+    align-items: flex-start;
+  }
+  .sync-source label small {
+    font-size: 11px;
+  }
+}

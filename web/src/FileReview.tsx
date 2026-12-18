@@ -20,7 +20,14 @@ export type FileEntry = {
   exec: number
 }
 export type Manifest = { entries: FileEntry[]; size: number; count: number }
-export type Outcome = { id: string; name: string; status: string; error?: string; warning?: string }
+export type Outcome = {
+  targets?: string[]
+  id: string
+  name: string
+  status: string
+  error?: string
+  warning?: string
+}
 export type PanelProps = { close: () => void; refresh: () => Promise<unknown> }
 
 export function bytes(n: number) {
@@ -104,6 +111,7 @@ const outcomes: Record<string, string> = {
   created: '已新增',
   updated: '已覆盖',
   skipped: '已跳过',
+  blocked: '受阻',
   trashed: '已移入回收站',
   restored: '已恢复',
   purged: '已彻底删除',

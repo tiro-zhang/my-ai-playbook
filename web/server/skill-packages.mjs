@@ -1,49 +1,15 @@
 import fs from 'node:fs'
-import { join, relative, isAbsolute, sep } from 'node:path'
+import { join } from 'node:path'
 import { check, stat, hash } from './files.mjs'
 import { conflict } from './operations.mjs'
-import { directory, uniqueName, contentVersion, snapshot, readChecked, summary } from './trees.mjs'
+import { uniqueName, contentVersion, snapshot, readChecked, summary } from './trees.mjs'
 import { isSlug, skillHeader } from './skill-header.mjs'
 import { transferText } from '../shared/markdown.mjs'
 
-export const userRoots = ['codex', 'agents']
-export const imports = [...userRoots, 'project']
 const entry = 'SKILL.md'
 export const assetPath = (name) => 'skills/' + name + '/' + entry
-const inside = (parent, child) => {
-  const path = relative(parent, child)
-  return !path || (path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path))
-}
-
-export function skillRoots(project, home) {
-  const root = fs.realpathSync(directory(project))
-  const paths = {
-    library: [root, ['skills']],
-    project: [root, ['.agents', 'skills']],
-    codex: [home, ['.codex', 'skills']],
-    agents: [home, ['.agents', 'skills']],
-  }
-  return (id, create = false) => {
-    check(Object.hasOwn(paths, id) && (!create || id !== 'project'), '不支持的 Skill 目录')
-    const [base, parts] = paths[id]
-    const dir = directory(fs.realpathSync(directory(base)), parts)
-    if (id !== 'library') {
-      const lib = join(root, 'skills')
-      check(!inside(lib, dir) && !inside(dir, lib), '来源与资产目录重叠')
-      if (id !== 'project') {
-        const tools = join(root, '.agents', 'skills')
-        check(
-          !inside(tools, dir) && !inside(dir, tools) && !inside(dir, root),
-          '用户目录与项目目录重叠',
-        )
-      }
-    }
-    return create ? directory(fs.realpathSync(base), parts, true) : dir
-  }
-}
-
-function pack(dir, name, optional = false) {
-  uniqueName(dir, name)
+export function pack(dir, name, optional = false, listings) {
+  uniqueName(dir, name, 400, listings?.get(dir))
   const path = join(dir, name)
   if (!stat(path)) {
     if (optional) return null
@@ -55,7 +21,7 @@ function pack(dir, name, optional = false) {
   const bytes = readChecked(join(path, entry), main)
   const text = bytes.toString('utf8')
   check(Buffer.from(text).equals(bytes) && !text.includes('\0'), 'SKILL.md 需要使用 UTF-8 文本')
-  const description = skillHeader(text, name)
+  const description = skillHeader(text, name, '')
   let plain
   try {
     plain = transferText(text, null, true)
@@ -91,11 +57,11 @@ function changes(before, after) {
   return result
 }
 
-export function compare(roots, db, choice) {
+export function compare(roots, db, choice, listings) {
   const { root, name, to, overwrite } = choice
   check(isSlug(name), 'Skill 目录名应使用小写英文、数字和连字符')
-  const source = pack(roots(root), name)
-  const target = pack(roots(to), name, true)
+  const source = pack(roots(root), name, false, listings)
+  const target = pack(roots(to), name, true, listings)
   const importing = to === 'library'
   // A resource-only update must not reformat the stored entry or its management comments.
   const text =
@@ -115,7 +81,7 @@ export function compare(roots, db, choice) {
     root,
     name,
     to,
-    description: source.description,
+    description: source.description || '未填写',
     status,
     action,
     entries: source.entries,

@@ -83,7 +83,10 @@ test('虚构完整包双向往返，入口管理信息留在库内，脚本和�
   const time = fs.statSync(join(root, n.path)).mtimeMs
   assert.equal(apply(sync, incoming(item('tools-v1', 'codex', true)))[0].status, 'skipped')
   assert.equal(fs.statSync(join(root, n.path)).mtimeMs, time)
-  assert.equal(apply(sync, outgoing('agents', item('tools-v1', 'library')))[0].status, 'created')
+  assert.equal(
+    apply(sync, outgoing('agents', { ...item('tools-v1', 'library'), ack: true }))[0].status,
+    'created',
+  )
   assert.deepEqual(fileList(join(areas.agents, 'tools-v1')), original)
   assert.deepEqual(fileList(dir), original)
   write(join(dir, 'SKILL.md'), header('tools-v1', '# 新版\n'))
@@ -326,6 +329,11 @@ test('整包发布中断：暂存失败保留原件，切换失败恢复，第�
   assert.match(err.error, /暂存/)
   assert.deepEqual(fileList(old), before)
   writing.mock.restore()
+  // Simulate the user's recovery check before starting a separate fault injection.
+  const pending = sync.scan({}).pending.find((p) => p.root === 'library')
+  assert.ok(pending)
+  assert.throws(() => sync.preview(payload), /待恢复/)
+  fs.rmSync(join(areas.library, pending.path), { recursive: true })
   const rename = fs.renameSync
   let interrupt = false
   t.mock.method(fs, 'renameSync', function (from, to) {

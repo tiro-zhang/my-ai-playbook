@@ -3,13 +3,8 @@ import { ChevronRight, ArrowRight } from 'lucide-react'
 import { api } from './model'
 import { bytes, Warning, type FileEntry, type Manifest } from './FileReview'
 
-export const sources = {
-  codex: { label: 'Codex 用户目录', path: '~/.codex/skills/' },
-  agents: { label: '通用用户目录', path: '~/.agents/skills/' },
-  project: { label: '项目目录', path: '.agents/skills/' },
-  library: { label: '资产库', path: 'skills/' },
-}
-export type Root = keyof typeof sources
+import type { Sources } from './SkillTools'
+export type Root = string
 export type Status = 'new' | 'same' | 'changed' | 'blocked'
 type Change = {
   path: string
@@ -28,6 +23,15 @@ export type Skill = Manifest & {
   changes: Change[]
   action: 'create' | 'skip' | 'replace'
   managed?: boolean
+  aliases?: string[]
+  targets?: string[]
+  related?: string[]
+  ack?: boolean
+  common?: boolean
+  missing?: boolean
+  shared?: boolean
+  excluded?: boolean
+  overwrite?: boolean
 }
 const labels = { add: '新增', change: '修改', mode: '权限变化', remove: '覆盖后移除' }
 const replacesType = ({ before, after }: Change) => before && after && before.type !== after.type
@@ -132,11 +136,13 @@ function FileChange({ item, token, id }: { item: Change; token: string; id: stri
 }
 
 export function SkillReview({
+  sources,
   row,
   token,
   update,
   busy,
 }: {
+  sources: Sources
   row: Skill
   token: string
   update: (yes: boolean) => void
@@ -150,13 +156,19 @@ export function SkillReview({
       <div className="review-title">
         <h3>{row.name}</h3>
         <span data-tone={row.action}>
-          {row.action === 'create'
-            ? '新增'
-            : row.action === 'replace'
-              ? '将覆盖'
-              : row.status === 'same'
-                ? '相同，跳过'
-                : '存在差异，默认跳过'}
+          {row.error
+            ? '不可操作'
+            : row.excluded
+              ? '已排除'
+              : row.shared && !row.ack && row.status !== 'same'
+                ? '待确认共享影响'
+                : row.action === 'create'
+                  ? '新增'
+                  : row.action === 'replace'
+                    ? '将覆盖'
+                    : row.status === 'same'
+                      ? '相同，跳过'
+                      : '存在差异，默认跳过'}
         </span>
       </div>
       <div className="route-line">
@@ -170,6 +182,10 @@ export function SkillReview({
           {row.name}/
         </span>
       </div>
+      {row.error && <Warning>{row.error}</Warning>}
+      {row.missing && !row.excluded && row.action === 'create' && (
+        <p className="manage-sub">确认后将创建缺失的目标目录。</p>
+      )}
       {row.managed && (
         <p className="manage-sub">
           {row.to === 'library'
@@ -193,8 +209,8 @@ export function SkillReview({
         <label className="overwrite">
           <input
             type="checkbox"
-            checked={row.action === 'replace'}
-            disabled={busy}
+            checked={!!row.overwrite}
+            disabled={busy || row.excluded}
             onChange={(e) => update(e.target.checked)}
           />
           <span>

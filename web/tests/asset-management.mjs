@@ -143,6 +143,8 @@ async function exercise(mobile) {
     await click('预览同步')
     await title('核对同步内容')
     await dialog.getByText('~/.agents/skills/review-notes/', { exact: true }).waitFor()
+    assert.ok(await action('确认跳过').isDisabled())
+    await check(/确认共享影响/)
     await click('确认同步 1 项')
     await title('同步结果')
     await click('完成', dialog)

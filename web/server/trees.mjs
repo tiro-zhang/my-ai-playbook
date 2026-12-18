@@ -30,12 +30,12 @@ export function directory(base, parts = [], create = false) {
   return dir
 }
 
-export function uniqueName(dir, name, conflictStatus = 400) {
+export function uniqueName(dir, name, conflictStatus = 400, listing) {
   component(name)
   if (!stat(dir)) return
   check(stat(dir).isDirectory(), '目标目录不可用')
   check(
-    !fs.readdirSync(dir).some((x) => x !== name && fold(x) === fold(name)),
+    !(listing ?? fs.readdirSync(dir)).some((x) => x !== name && fold(x) === fold(name)),
     '同名路径的大小写或字符形式冲突',
     conflictStatus,
   )

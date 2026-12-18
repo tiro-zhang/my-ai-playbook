@@ -1,139 +1,189 @@
 import fs from 'node:fs'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
 import { check, stat, atomic, hash } from './files.mjs'
 import { plans, exact, locked, message, conflict, execute } from './operations.mjs'
 import { snapshot, moveFree, removeKnown, contentVersion } from './trees.mjs'
-import {
-  skillRoots,
-  userRoots,
-  imports,
-  compare,
-  copyPack,
-  fileDiff,
-  assetPath,
-} from './skill-packages.mjs'
+import { compare, copyPack, fileDiff, assetPath } from './skill-packages.mjs'
+import { skillTools, identity, workDir } from './skill-tools.mjs'
+import { inventory, linkTarget } from './skill-inventory.mjs'
 import { isSlug } from './skill-header.mjs'
 
-function targetFor(direction, target) {
-  check(direction === 'import' || direction === 'export', '请选择收录或导出')
-  const to = direction === 'import' ? 'library' : (target ?? 'codex')
-  check(
-    direction === 'import' ? !target || target === 'library' : userRoots.includes(to),
-    '目标目录不允许写入',
-  )
-  return to
+function location(dir) {
+  let base = dir
+  while (!stat(base)) base = dirname(base)
+  return [base, identity(base)].join(':')
+}
+
+function pending(dir, name, own) {
+  if (!stat(dir)) return
+  for (const id of fs.readdirSync(dir)) {
+    if (id === own || !workDir.test(id)) continue
+    const path = join(dir, id)
+    if (!stat(path)?.isDirectory()) continue
+    let record
+    try {
+      const file = join(path, 'state.json')
+      const s = stat(file)
+      if (s?.isFile() && s.nlink === 1 && s.size < 4096)
+        record = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch {}
+    if (!isSlug(record?.name) || record.name === name)
+      conflict(false, '待恢复，请先核对 ' + id + ' 中的 previous 和 new')
+  }
 }
 
 export function skillSync(project, db, home = homedir()) {
-  const roots = skillRoots(project, home)
-  const tokens = plans()
-  function scan(input) {
-    exact(input, ['sources', 'direction', 'target'])
-    const { direction = 'import', sources, target } = input
-    const to = targetFor(direction, target)
-    const origin = direction === 'import' ? (sources ?? userRoots) : ['library']
-    check(
-      Array.isArray(origin) &&
-        origin.length &&
-        (direction === 'import' ? origin.every((x) => imports.includes(x)) : !sources),
-      '请选择允许扫描的来源',
-    )
-    const items = [],
-      errors = [],
-      pending = []
-    for (const root of new Set([...origin, to])) {
-      try {
-        const dir = roots(root)
-        if (!stat(dir) && (!origin.includes(root) || root === 'library')) continue
-        const nodes = fs
-          .readdirSync(dir, { withFileTypes: true })
-          .sort((a, b) => a.name.localeCompare(b.name))
-        for (const node of nodes) {
-          const name = node.name
-          if (/^\.playbook-sync-[a-f0-9-]{36}$/.test(name) && node.isDirectory()) {
-            pending.push({ root, path: name })
-            continue
-          }
-          if (
-            !origin.includes(root) ||
-            name.startsWith('.') ||
-            (!node.isDirectory() && !node.isSymbolicLink())
-          )
-            continue
-          try {
-            check(node.isDirectory(), '目录为链接，已停用')
-            if (!stat(join(dir, name, 'SKILL.md'))) continue
-            items.push(compare(roots, db, { root, name, to }).view)
-          } catch (error) {
-            items.push({
-              id: root + '/' + name,
-              root,
-              name,
-              to,
-              status: 'blocked',
-              error: message(error),
-              entries: [],
-              changes: [],
-            })
-          }
-        }
-      } catch (error) {
-        errors.push({ root, error: message(error) })
+  const registry = skillTools(project, home),
+    tokens = plans(),
+    observed = new Map()
+  const scan = (input) => inventory(registry, db, observed, input)
+
+  function inspect(item, own) {
+    const rows = registry.rows(),
+      roots = (id) => registry.root(rows, id)
+    const { root, name, to, targets } = item
+    const incoming = to === 'library'
+    const source = roots(root),
+      dest = roots(to)
+    const selected = incoming
+      ? [registry.lookup(rows, root)]
+      : targets.map((id) => registry.lookup(rows, id, true))
+    if (!incoming) for (const t of selected) conflict(roots(t.id) === dest)
+    const related = incoming ? [] : rows.filter((t) => t.path === selected[0].path)
+    const linked = []
+    if (!incoming) {
+      for (const [id, links] of observed) {
+        if (links.get(name) !== join(dest, name)) continue
+        const reader = rows.find((t) => t.id === id && t.active && t.enabled)
+        if (!reader) continue
+        const dir = roots(id)
+        conflict(
+          stat(join(dir, name))?.isSymbolicLink() && linkTarget(dir, name) === join(dest, name),
+          '共享关系已变化，请重新扫描',
+        )
+        linked.push(reader)
       }
     }
-    return { items, errors, pending }
+    const live = compare(roots, db, item)
+    pending(dest, name, own)
+    if (related.some((t) => t.id === 'dsh'))
+      check(live.source.description, 'DeepSeek Harness 需要非空的 description')
+    const common = related.some((t) => t.id === 'agents')
+    const shared = related.length > 1 || linked.length > 0 || common
+    const view = live.view
+    Object.assign(view, {
+      id: item.id,
+      targets,
+      shared,
+      related: [...related, ...linked].map((t) => t.label),
+      common,
+      missing: !stat(dest),
+      excluded: item.excluded,
+      ack: item.ack,
+      overwrite: item.overwrite,
+    })
+    if (item.excluded || (shared && !item.ack)) view.action = 'skip'
+    const version = hash(
+      JSON.stringify([live.version, identity(source), selected, related, linked]),
+    )
+    return { ...live, version, location: location(dest) }
   }
 
   function preview(input) {
-    exact(input, ['direction', 'target', 'items', 'previous'])
-    const { direction, target, items, previous } = input
-    const to = targetFor(direction, target)
+    exact(input, ['direction', 'target', 'targets', 'items', 'previous', 'revision'])
+    const { direction, target, targets, items, previous } = input
+    const incoming = direction === 'import',
+      multi = targets !== undefined
+    check(incoming || direction === 'export', '方向无效')
+    check(
+      !multi || (!incoming && target === undefined && Array.isArray(targets) && targets.length),
+      '请选择允许的目标',
+    )
+    check(!incoming || !target || target === 'library', '收录目标无效')
     check(Array.isArray(items) && items.length, '请先选择 Skill')
-    const seen = new Set()
-    const choices = items.map((item) => {
-      exact(item, ['name', 'root', 'overwrite'])
-      const { root, name, overwrite = false } = item
+    const rows = registry.rows(input.revision)
+    const chosen = multi ? targets : [target ?? 'codex']
+    if (!incoming) for (const id of chosen) registry.lookup(rows, id, true)
+    const prior = previous && tokens.take({ token: previous })
+    const seen = new Set(),
+      views = [],
+      planned = []
+    for (const row of items) {
+      exact(row, ['name', 'root', 'overwrite', 'ack', 'excluded', ...(multi ? ['targets'] : [])])
+      const { name, root, overwrite = false, ack = false, excluded = false } = row
       check(
-        (direction === 'import' ? imports.includes(root) : root === 'library') &&
-          isSlug(name) &&
-          typeof overwrite === 'boolean',
+        isSlug(name) && [overwrite, ack, excluded].every((b) => typeof b === 'boolean'),
         '来源或包名无效',
       )
-      check(!seen.has(name), '同名 Skill 只能保留一个来源，请调整选择')
-      seen.add(name)
-      return { root, name, to, overwrite, id: root + '/' + name }
-    })
-    const prior = previous && tokens.take({ token: previous })
-    const views = []
-    const planned = choices.map((choice) => {
-      const { view, version } = compare(roots, db, choice)
-      if (prior) {
-        const before = prior.items.find((row) => row.id === choice.id)
-        conflict(before?.version === version && before.to === to)
+      if (incoming) registry.lookup(rows, root)
+      else check(root === 'library', '仅可分发库内包')
+      const groups = new Map()
+      if (incoming) groups.set('library', [])
+      else {
+        const subset = row.targets ?? chosen
+        check(Array.isArray(subset) && subset.length, '请选择写入目标')
+        for (const id of new Set(subset)) {
+          check(chosen.includes(id), '超出本次目标')
+          const tool = registry.lookup(rows, id, true)
+          if (!groups.has(tool.path)) groups.set(tool.path, [])
+          groups.get(tool.path).push(id)
+        }
       }
-      views.push(view)
-      return { ...choice, version, action: view.action }
-    })
+      for (const [path, ids] of groups) {
+        const to = ids[0] ?? 'library',
+          key = path + '/' + name
+        check(!seen.has(key), '同名 Skill 只能保留一个来源，请调整选择')
+        seen.add(key)
+        const id = root + '/' + name + (multi ? '/' + to : '')
+        const choice = { id, root, name, to, targets: ids, multi, overwrite, excluded, ack }
+        let live
+        try {
+          live = inspect(choice)
+        } catch (error) {
+          if (!multi) throw error
+          const reason = message(error)
+          views.push({ ...choice, action: 'skip', status: 'blocked', error: reason, changes: [] })
+          planned.push({ ...choice, action: 'skip', error: reason })
+          continue
+        }
+        const { view, version, location } = live
+        if (prior) {
+          const before = prior.items.find((i) => i.id === id)
+          conflict(
+            before?.version === version &&
+              before.to === to &&
+              before.location === location &&
+              before.multi === multi,
+          )
+        }
+        views.push(view)
+        planned.push({ ...choice, version, location, action: view.action })
+      }
+    }
+    if (prior) conflict(prior.items.length === planned.length)
     return { items: views, token: tokens.issue({ items: planned }) }
   }
 
-  function current(item) {
-    let live
+  function current(item, own) {
     try {
-      live = compare(roots, db, item)
+      const live = inspect(item, own)
+      conflict(
+        item.version === live.version &&
+          item.location === live.location &&
+          item.action === live.view.action,
+      )
+      return live
     } catch (error) {
       if (error.code && !['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) throw error
-      conflict(false, '来源或目标已变化，请重新扫描')
+      conflict(false, '来源、权限或目标已变化，请重新扫描')
     }
-    conflict(item.version === live.version)
-    return live
   }
   function diff(input) {
     exact(input, ['token', 'id', 'path'])
     const item = tokens.get(input.token).items.find((i) => i.id === input.id)
-    check(item, '不在本次选择中')
+    check(item && !item.error, '不在本次选择中')
     return fileDiff(current(item), input.path)
   }
 
@@ -159,7 +209,7 @@ export function skillSync(project, db, home = homedir()) {
       record('copy')
       copyPack(live.source, live.text, staged)
       check(snapshot(staged).digest === expected, '暂存校验失败，原件已保留', 500)
-      current(item)
+      current(item, id)
       record('publish')
       if (live.target) {
         fs.renameSync(destination, backup)
@@ -207,14 +257,42 @@ export function skillSync(project, db, home = homedir()) {
   }
 
   function commit(input) {
-    return execute(tokens.take(input).items, (item) =>
+    const items = tokens.take(input).items
+    const created = new Map()
+    const response = execute(items, (item) =>
       locked(project, () => {
+        if (item.error) return { status: 'blocked', warning: item.error }
+        const rows = registry.rows(),
+          dir = registry.root(rows, item.to)
+        if (created.has(dir)) item.location = created.get(dir)
+        else if (item.to === 'library' && item.location === location(dirname(dir)))
+          item.location = location(dir)
         current(item)
         if (item.action === 'skip') return { status: 'skipped' }
-        const dir = roots(item.to, true)
+        if (!stat(dir)) {
+          conflict(item.location === location(dir))
+          registry.root(rows, item.to, true)
+          item.location = location(dir)
+          created.set(dir, item.location)
+        }
         return locked(dir, () => publish(item, current(item), dir))
       }),
     )
+    response.results.forEach((result, i) => {
+      if (items[i].multi) result.targets = items[i].targets
+    })
+    return response
   }
-  return { scan, preview, diff, commit, cancel: tokens.cancel }
+  const { tools, toolPreview, toolCommit, toolCancel } = registry
+  return {
+    scan,
+    preview,
+    diff,
+    commit,
+    cancel: tokens.cancel,
+    tools,
+    toolPreview,
+    toolCommit,
+    toolCancel,
+  }
 }
