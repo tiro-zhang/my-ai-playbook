@@ -1,0 +1,582 @@
+import { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  api,
+  types,
+  kind,
+  promptText,
+  type Data,
+  type Note,
+  type Kind,
+  type DraftSummary,
+  type Management,
+} from './model'
+import { Dashboard, Templates, type Actions } from './Dashboard'
+import { AssetIndex, Results, hasFilters } from './Discovery'
+import { initial, matchNotes } from './Lookup'
+import { Reader, Handoff, Dialog } from './Reader'
+import { Editor, type Edit } from './Editor'
+import { type Stored } from './useDraft'
+import { useNavigation } from './Navigation'
+import { Header, Hero } from './Header'
+import { useCapture } from './Capture'
+import { useProgress, snippet } from './Reuse'
+import { Stats } from './Stats'
+import { SkillSync } from './SkillSync'
+import { TrashDialog } from './TrashDialog'
+import { SkillFiles } from './FileReview'
+import { isMaterial } from '../shared/materials.mjs'
+import { MaterialImport } from './MaterialImport'
+import { Composer } from './Composer'
+import { Fill } from '../ui/Fill'
+import '../ui/screen.css'
+import './style.css'
+import './workbench.css'
+import './management.css'
+import './materials.css'
+const pages: Record<string, string> = {
+  home: '工作台',
+  history: '最近浏览',
+  all: '资产库',
+  recent: '最近更新',
+  favorites: '我的收藏',
+  templates: '模板中心',
+  search: '搜索结果',
+  ...Object.fromEntries(Object.keys(types).map((k) => [k, types[k as Kind].name])),
+}
+type Modal =
+  | Management
+  | ({ mode: 'edit' } & Edit)
+  | { mode: 'request' | 'fill'; note: Note }
+  | { mode: 'choose'; original?: Note }
+  | { mode: 'settings' | 'stats' }
+type Visit = { path: string; time: number; generation?: number }
+const visits = (id: string): Visit[] => {
+  try {
+    const items = JSON.parse(localStorage.getItem('visits-' + id) || '[]')
+    return Array.isArray(items)
+      ? items.filter((x) => typeof x?.path === 'string' && Number.isFinite(x.time))
+      : []
+  } catch {
+    return []
+  }
+}
+function App() {
+  const [data, setData] = useState<Data>()
+  const [drafts, setDrafts] = useState<DraftSummary[]>([])
+  const [error, setError] = useState('')
+  const [storedHistory, setHistory] = useState<Visit[]>([])
+  const [modal, setModal] = useState<Modal>()
+  const [manual, setManual] = useState<string>()
+  const [message, setMessage] = useState('')
+  const [recentTab, setRecentTab] = useState('最近浏览')
+  const [width, setWidth] = useState(320)
+  const [sidebar, setSidebar] = useState(false)
+  const timer = useRef(0)
+  const request = useRef(0)
+  const notes = data?.notes || []
+  const favs = data?.favorites || []
+  const byPath = new Map(notes.map((n) => [n.path, n]))
+  const history = storedHistory.filter(
+    (item) =>
+      byPath.has(item.path) && (item.generation ?? 0) === (byPath.get(item.path)?.generation ?? 0),
+  )
+  const organized = new Set(notes.flatMap((n) => n.info.sources).filter((p) => byPath.has(p)))
+  const pending = notes.filter((n) => kind(n) === 'inbox' && !organized.has(n.path))
+  const nav = useNavigation(byPath, !!data, remember, notify)
+  const { scope, trail, current, active, grid, open, follow, full, expand, closeReader, travel } =
+    nav
+  const { page } = scope
+  const progress = useProgress(data?.libraryId || '', notify)
+  const capture = useCapture({
+    load,
+    edit: (stored) => setModal({ mode: 'edit', category: 'inbox', stored }),
+    handoff: (note) => setModal({ mode: 'request', note }),
+    notify,
+  })
+  const paths = history.map((h) => h.path)
+  const recent = paths.flatMap((p) => byPath.get(p) || [])
+  function notify(text: string) {
+    setMessage(text)
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setMessage(''), 3400)
+  }
+  async function load() {
+    const id = ++request.current
+    try {
+      const [d, ds] = await Promise.all([api<Data>('library'), api<DraftSummary[]>('drafts')])
+      if (request.current !== id) return
+      setData(d)
+      setDrafts(ds)
+      setError('')
+      setHistory(visits(d.libraryId))
+      return d
+    } catch {
+      if (id === request.current) setError('无法读取资料库，当前内容可能已过期。')
+    }
+  }
+  useEffect(() => {
+    void load()
+    const refresh = () => void load()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+  function remember(path?: string) {
+    if (!data) return
+    const key = 'visits-' + data.libraryId
+    const items = path
+      ? [
+          { path, time: Date.now(), generation: byPath.get(path)?.generation },
+          ...visits(data.libraryId).filter((i) => i.path !== path),
+        ]
+      : []
+    setHistory(items)
+    try {
+      localStorage.setItem(key, JSON.stringify(items))
+    } catch {
+      notify('本机无法存储浏览记录')
+    }
+  }
+  function go(dest: string, state = '') {
+    setModal(undefined)
+    nav.go(dest, state)
+  }
+  function settings() {
+    setModal({ mode: 'settings' })
+  }
+  function choose(original?: Note) {
+    setModal({ mode: 'choose', original })
+  }
+  function refresh() {
+    void load().then((d) => {
+      if (d) notify('已刷新资料库')
+    })
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (modal || manual !== undefined || e.isComposing || e.defaultPrevented) return
+      const typing =
+        e.target instanceof HTMLElement &&
+        ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (!typing && e.key === '/')) {
+        e.preventDefault()
+        if (data) nav.beginSearch()
+      } else if (e.key === 'Escape') {
+        if (full) expand()
+        else if (current) closeReader()
+        else if (page === 'search') nav.exit()
+        else if (page === 'home' && hasFilters(scope)) nav.update(initial('home'))
+      } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === '?') settings()
+        if (e.key.toLowerCase() === 'n' && data) capture.expand()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  function create(category: Kind, original?: Note, guided = false) {
+    setModal({ mode: 'edit', category, original, guided })
+  }
+  function close() {
+    setModal(undefined)
+    void load()
+  }
+  async function star(n: Note) {
+    const enabled = !favs.includes(n.path)
+    try {
+      const favorites = await api<string[]>('favorite', {
+        path: n.path,
+        active: enabled,
+        revision: n.revision,
+      })
+      setData((d) => d && { ...d, favorites })
+      notify(enabled ? '已加入收藏' : '已取消收藏')
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+  const copyRequest = useRef(0)
+  async function copy(value: string, success = '已复制到剪贴板') {
+    const id = ++copyRequest.current
+    setMessage('')
+    try {
+      await navigator.clipboard.writeText(value)
+      if (id === copyRequest.current) notify(success)
+    } catch {
+      if (id === copyRequest.current) setManual(value)
+    }
+  }
+  async function restore(id: string) {
+    try {
+      const stored = await api<Stored>('drafts/' + id)
+      setModal({ mode: 'edit', category: stored.fields.category, stored })
+      void load()
+    } catch {
+      notify('草稿不可用，请刷新资料库')
+    }
+  }
+  const actions: Actions = {
+    manage: setModal,
+    open: (n: Note) => open(n),
+    star,
+    copy: (n: Note) =>
+      isMaterial(kind(n)) ? setModal({ mode: 'compose', note: n }) : copy(promptText(n)),
+    favorites: favs,
+    visits: new Map(history.map((item) => [item.path, item.time])),
+    progress,
+    fill: (note) => setModal({ mode: 'fill', note }),
+    organize: choose,
+    filter: (field, value) => nav.go('all', '', { [field]: [value] }),
+    organized,
+    selected: trail.selected,
+  }
+  const onHome = page === 'home' && !current
+  const scoped = page === 'templates' ? initial('all') : scope
+  const results = onHome && !hasFilters(scope) ? [] : matchNotes(notes, scoped, actions, paths)
+  async function saved(path: string, warning?: string) {
+    setModal(undefined)
+    const d = await load()
+    const n = d?.notes.find((x) => x.path === path)
+    if (n) {
+      if (current?.path !== path) open(n, undefined, !!current, false)
+      const outside =
+        page !== 'home' &&
+        page !== 'templates' &&
+        !matchNotes(d!.notes, scope, actions, paths).includes(n)
+      notify(warning || (outside ? '已保存，此条目已移出当前结果' : '已保存到 ' + path))
+    } else notify(warning || '已保存，请刷新查看')
+  }
+  function resize(value: number) {
+    setWidth(Math.max(255, Math.min(value, Math.min(540, window.innerWidth - 435))))
+  }
+
+  const resultsView = (
+    <Results
+      scope={scoped}
+      update={nav.update}
+      notes={notes}
+      results={results}
+      actions={actions}
+      heading={
+        page === 'home'
+          ? hasFilters(scope)
+            ? '搜索结果'
+            : '最近更新'
+          : page === 'templates'
+            ? '资产库'
+            : pages[page]
+      }
+      grid={grid}
+      view={nav.chooseGrid}
+      clear={() => remember()}
+      input={nav.search}
+      exit={nav.exit}
+      stats={() => setModal({ mode: 'stats' })}
+      templates={() => go('templates')}
+      quick={capture.expand}
+      embedded={onHome}
+      reading={!!current}
+      sidebar={sidebar}
+      toggleSidebar={() => setSidebar(!sidebar)}
+    />
+  )
+  return (
+    <>
+      <a
+        href="#content"
+        className="skip"
+        onClick={(e) => {
+          e.preventDefault()
+          document.getElementById('content')?.focus()
+        }}
+      >
+        跳至内容
+      </a>
+      <Header
+        page={page}
+        reading={!!current}
+        count={pending.length}
+        status={error ? '未连接' : data ? '本地库' : '连接中'}
+        enabled={!!data}
+        go={go}
+        settings={settings}
+        quick={capture.expand}
+        add={() => choose()}
+        refresh={refresh}
+        find={() => nav.beginSearch()}
+      />
+      {error && (
+        <div className="warning" role="alert">
+          {error}
+          <button className="link" onClick={load}>
+            重试
+          </button>
+        </div>
+      )}
+      <main id="content" tabIndex={-1}>
+        {!data ? (
+          !error && <div className="frame calm">正在读取资料库…</div>
+        ) : onHome ? (
+          <>
+            <Hero
+              scope={scope}
+              update={nav.update}
+              input={nav.search}
+              submit={() => (hasFilters(scope) ? nav.beginSearch(true) : go('all'))}
+            />
+            <Dashboard
+              {...{
+                notes,
+                actions,
+                go,
+                create,
+                recent,
+                pending,
+                restore,
+                capture,
+                recentTab,
+                setRecentTab,
+              }}
+              drafts={drafts.filter((d) => d.id !== capture.draft.ref?.id)}
+            >
+              {hasFilters(scope) ? resultsView : null}
+            </Dashboard>
+          </>
+        ) : page === 'templates' && !current ? (
+          <div className="frame secondary-layout">
+            <div className="catalog-heading">
+              <h1>模板中心</h1>
+            </div>
+            <p className="help">选择类型，核对 Markdown 预览和存放目录后保存。</p>
+            <Templates create={create} />
+          </div>
+        ) : (
+          <div
+            className={current ? 'desk split ' + (full ? 'full' : '') : 'frame secondary-layout'}
+          >
+            {current && sidebar && <AssetIndex notes={notes} scope={scoped} update={nav.update} />}
+            <section key={page} className="listing" style={current ? { width } : undefined}>
+              {resultsView}
+            </section>
+            {current && (
+              <>
+                <div
+                  role="separator"
+                  aria-label="调整列表宽度"
+                  aria-orientation="vertical"
+                  aria-valuenow={width}
+                  tabIndex={0}
+                  className="divider"
+                  title="拖动或用方向键调整，双击或按 Home 复位"
+                  onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                  onPointerMove={(e) => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId))
+                      resize(
+                        e.clientX -
+                          e.currentTarget.previousElementSibling!.getBoundingClientRect().left,
+                      )
+                  }}
+                  onDoubleClick={() => setWidth(320)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Home') setWidth(320)
+                    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+                      resize(width + (e.key === 'ArrowLeft' ? -20 : 20))
+                  }}
+                />
+                <Reader
+                  key={current.path}
+                  note={active}
+                  {...{ notes, actions, follow, copy, full }}
+                  expand={expand}
+                  close={closeReader}
+                  edit={() =>
+                    active && setModal({ mode: 'edit', category: kind(active), note: active })
+                  }
+                  organize={(k) => create(k, active, isMaterial(k))}
+                  codex={() => active && setModal({ mode: 'request', note: active })}
+                  outside={page !== 'home' && !!active && !results.includes(active)}
+                  back={trail.past.length ? () => travel('past') : undefined}
+                  forward={trail.future.length ? () => travel('future') : undefined}
+                />
+              </>
+            )}
+          </div>
+        )}
+      </main>
+      {!current && (
+        <footer className="frame site-foot">
+          <span>
+            本地 Markdown 知识库 ·{' '}
+            {data
+              ? notes.length - notes.filter((n) => kind(n) === 'inbox').length + ' 篇资产'
+              : '未连接'}
+          </span>
+          <div className="flex">
+            <button onClick={() => go('history')}>浏览历史</button>
+            <button onClick={() => go('templates')}>模板中心</button>
+            <button onClick={() => setModal({ mode: 'stats' })}>资产统计</button>
+            <button onClick={settings}>偏好设置</button>
+          </div>
+        </footer>
+      )}
+      {(modal?.mode === 'import' || modal?.mode === 'export') && (
+        <SkillSync direction={modal.mode} close={close} refresh={load} />
+      )}
+      {(modal?.mode === 'scanRules' || modal?.mode === 'markdown') && (
+        <MaterialImport
+          scanRules={modal.mode === 'scanRules'}
+          close={close}
+          refresh={load}
+          open={saved}
+        />
+      )}
+      {modal?.mode === 'compose' && data && (
+        <Composer
+          data={data}
+          note={modal.note}
+          full={modal.full}
+          close={close}
+          edit={(n) => setModal({ mode: 'edit', category: kind(n), note: n })}
+        />
+      )}
+      {modal?.mode === 'files' && <SkillFiles note={modal.note} close={close} />}
+      {(modal?.mode === 'trash' || modal?.mode === 'delete') && (
+        <TrashDialog
+          paths={modal.mode === 'delete' ? modal.paths : undefined}
+          close={close}
+          refresh={async () => {
+            const d = await load()
+            if (current && d && !d.notes.some((n) => n.path === current.path)) closeReader()
+          }}
+        />
+      )}
+      {modal?.mode === 'stats' && (
+        <Stats
+          notes={notes}
+          go={go}
+          close={close}
+          scene={(name) => {
+            setModal(undefined)
+            nav.go('all', '', { scenes: [name] })
+          }}
+        />
+      )}
+      {modal?.mode === 'fill' && (
+        <Dialog close={close} wide>
+          <Fill
+            title={modal.note.info.title}
+            snippet={snippet(modal.note)!}
+            close={close}
+            copy={copy}
+            label={kind(modal.note) === 'prompts' ? '复制提示词' : '复制复用文本'}
+          />
+        </Dialog>
+      )}
+      {modal?.mode === 'choose' && (
+        <Dialog close={close}>
+          <h2>{modal.original ? '整理成资产' : '新建资产'}</h2>
+          <p className="help">
+            {modal.original
+              ? '将「' + modal.original.info.title + '」整理为独立文件，保留原文和来源链接。'
+              : '选择类型，填写内容并预览后保存到本地资料库。'}
+          </p>
+          <Templates create={(category) => create(category, modal.original, true)} />
+        </Dialog>
+      )}
+      {modal?.mode === 'settings' && (
+        <Dialog close={close}>
+          <h2>本地资料库与偏好设置</h2>
+          <p className="help">
+            正式工作台直接读写本项目的 Markdown。收藏和草稿保存在
+            .playbook/，最近浏览与步骤进度保存在当前浏览器。
+          </p>
+          <div className="fields">
+            <label>
+              资产浏览方式
+              <select
+                aria-label="资产浏览方式"
+                value={grid ? 'grid' : 'list'}
+                onChange={(e) => nav.chooseGrid(e.target.value === 'grid')}
+              >
+                <option value="list">列表</option>
+                <option value="grid">卡片</option>
+              </select>
+            </label>
+          </div>
+          <div className="shortcuts">
+            {['搜索全库', '写一条随手记', '保存随手记或资产', '返回或关闭', '查看快捷键'].map(
+              (t, i) => (
+                <div className="between" key={t}>
+                  {t}
+                  <kbd>{['⌘ K / Ctrl K', 'N', '⌘ ↵ / Ctrl ↵', 'Esc', '?'][i]}</kbd>
+                </div>
+              ),
+            )}
+          </div>
+          <p className="help">
+            整理请求需要自行粘贴到 Codex。资产库只在你确认「同步到
+            Codex」时写入所选用户目录。扫描、编辑和删除均不会卸载本机 Skill。
+          </p>
+          <div className="dialog-foot">
+            <button className="link" onClick={refresh}>
+              刷新资料库
+            </button>
+            <button className="secondary" onClick={() => go('history')}>
+              浏览历史
+            </button>
+            <button className="primary" onClick={close}>
+              完成
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {modal?.mode === 'edit' && data && (
+        <Editor {...modal} {...{ data, close, saved, copy, refresh: load, offline: error }} />
+      )}
+      {modal?.mode === 'request' && (
+        <Handoff
+          note={modal.note}
+          close={close}
+          copy={copy}
+          organize={(category) => create(category, modal.note, true)}
+        />
+      )}
+      {manual !== undefined && (
+        <Dialog close={() => setManual(undefined)}>
+          <h2>请手动复制</h2>
+          <p>剪贴板不可用，请选择下方内容复制。</p>
+          <textarea
+            data-first
+            className="manual"
+            rows={12}
+            readOnly
+            value={manual}
+            onFocus={(e) => e.target.select()}
+            aria-label="手动复制"
+          />
+        </Dialog>
+      )}
+      {message && !modal && (
+        <div className="toast" role="status">
+          {message}
+        </div>
+      )}
+      {message && modal && <Notice text={message} />}
+    </>
+  )
+}
+
+function Notice({ text }: { text: string }) {
+  useEffect(() => {
+    const el = document.querySelector('dialog')
+    if (!el) return
+    const msg = document.createElement('div')
+    msg.className = 'toast'
+    msg.setAttribute('role', 'status')
+    msg.textContent = text
+    el.append(msg)
+    return () => msg.remove()
+  }, [text])
+  return null
+}
+createRoot(document.getElementById('root')!).render(<App />)

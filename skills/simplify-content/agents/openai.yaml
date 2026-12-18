@@ -1,0 +1,4 @@
+interface:
+  display_name: "内容取舍与精简"
+  short_description: "技术方案首次成稿前精简图文，或评估已有内容的删减风险，核对关键事实与约束。"
+  default_prompt: "请用 $simplify-content 根据已确认的需求起草本节技术方案，核对关键职责、条件与例外后给出精简预览，暂不修改原件。"

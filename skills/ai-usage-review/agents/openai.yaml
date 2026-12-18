@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 使用复盘"
+  short_description: "结合本地 Codex 对话与用量，识别返工、有效实践和下一步改进"
+  default_prompt: "用 $ai-usage-review 复盘今天的 Codex 使用情况，找出有证据的返工和可复用做法，给出明天可验证的建议。"

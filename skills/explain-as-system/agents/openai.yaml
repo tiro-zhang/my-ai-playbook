@@ -1,0 +1,4 @@
+interface:
+  display_name: "系统化讲解"
+  short_description: "从核心问题出发，讲清系统边界、模块关系、反馈闭环与关键取舍"
+  default_prompt: "使用 $explain-as-system 系统化讲解这个主题：从核心问题出发，说明系统边界、模块关系、反馈闭环与关键取舍，并按指定格式输出。"

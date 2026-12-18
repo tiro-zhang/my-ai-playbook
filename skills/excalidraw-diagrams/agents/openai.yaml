@@ -1,0 +1,5 @@
+interface:
+  display_name: "Excalidraw 绘图"
+  short_description: "生成流程图、架构图及其他图形时，统一使用本机 Excalidraw 命令"
+policy:
+  allow_implicit_invocation: true

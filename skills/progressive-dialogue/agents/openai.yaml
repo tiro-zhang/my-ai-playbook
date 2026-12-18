@@ -1,0 +1,7 @@
+interface:
+  display_name: "渐进式对话"
+  short_description: "先给出全局判断和简明总览，按你选定的章节或问题逐项深入讨论"
+  default_prompt: "请用 $progressive-dialogue 评估这份方案，先给我整体结论和各模块的调整建议，等我选定模块再展开。"
+
+policy:
+  allow_implicit_invocation: true

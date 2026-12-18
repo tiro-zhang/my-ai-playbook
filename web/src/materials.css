@@ -1,0 +1,479 @@
+/* Material controls share the workbench's existing dialog, colors and typography. */
+.teal {
+  --tone: #216783;
+  --wash: #e0f4fa;
+}
+.berry {
+  --tone: #a14573;
+  --wash: #fae8f3;
+}
+.asset-scope {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 8px;
+}
+.material-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.asset-tools .compose-entry,
+.asset-tools .compose-entry:hover:not(:disabled) {
+  background: var(--blue);
+  color: white;
+  padding-inline: 14px;
+  border-radius: 9px;
+}
+.asset-tools .compose-entry:hover:not(:disabled) {
+  background: var(--deep);
+}
+.material-fields {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.material-panel .material-fields:disabled {
+  opacity: 1;
+}
+.material-panel .manage-header > div {
+  min-width: 0;
+}
+.material-panel .manage-header p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.material-panel .manage-footer .link {
+  min-height: 36px;
+}
+.material-panel :is(input:not([type='checkbox'], [type='file']), select, textarea) {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--field);
+  border-radius: 9px;
+  padding: 8px 11px;
+  background: white;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+}
+.material-panel .material-fields textarea {
+  line-height: 1.7;
+  min-height: 120px;
+}
+.material-panel .material-fields [role='alert'] {
+  color: var(--bad);
+  font-size: 13px;
+}
+.material-panel .material-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.material-fields .link {
+  min-height: 32px;
+}
+.material-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 14px 18px;
+  gap: 10px;
+}
+.material-item > .link {
+  justify-self: start;
+}
+.material-panel .material-text {
+  width: 100%;
+  margin: 10px 0;
+  max-height: 45dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: #f7f9fe;
+  border-radius: 10px;
+  font:
+    14px/1.75 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  padding: 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.material-panel .material-item > .material-text {
+  margin: 0;
+}
+.source-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.source-options label,
+.rule-results label,
+.compose-matches label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.source-options label {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--muted);
+  padding: 13px;
+  font-size: 12px;
+}
+.source-options label:has(:checked) {
+  background: #f4f7ff;
+  border-color: #bbcafc;
+  color: var(--deep);
+}
+.source-options b,
+.rule-results small {
+  display: block;
+  margin-top: 3px;
+}
+.source-options b {
+  font-size: 13px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.rule-results {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.rule-results > div {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+}
+.rule-results label:has(:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+.file-choice,
+.composer-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 42px 12px;
+  color: var(--muted);
+  gap: 8px;
+}
+.file-choice {
+  border-radius: 16px;
+  border: 1px dashed #b7c6f0;
+  background: var(--soft);
+}
+.material-panel .file-choice > svg {
+  height: 40px;
+  width: 40px;
+  color: var(--blue);
+  stroke-width: 1.5;
+  margin-bottom: 5px;
+}
+.file-choice h3 {
+  color: var(--ink);
+}
+.file-choice button {
+  margin-top: 12px;
+}
+.import-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.material-item label {
+  display: grid;
+  gap: 5px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.renew-box {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.material-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 22px;
+  min-height: min(390px, 48dvh);
+}
+.material-grid > section {
+  min-width: 0;
+}
+.compose-filter {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr) minmax(102px, 1fr);
+  margin: 13px 0 10px;
+}
+.compose-matches,
+.chosen-items {
+  max-height: 42dvh;
+  overflow: auto;
+}
+.compose-matches label {
+  border-radius: 10px;
+  padding: 11px;
+  border: 1px solid transparent;
+}
+.compose-matches label:has(:checked) {
+  background: #f1f5ff;
+  border-color: #d4defd;
+}
+.compose-matches label:hover {
+  background: var(--soft);
+}
+.compose-label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+  align-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.compose-label small {
+  grid-column: 1/-1;
+}
+.compose-label strong {
+  line-height: 1.55;
+}
+.compose-matches .compose-label,
+.material-item .compose-label {
+  flex: 1;
+}
+.compose-label strong {
+  font-size: 14px;
+}
+.material-panel .compose-label .kind {
+  gap: 5px;
+  font-size: 12px;
+}
+.material-panel .compose-label .kind i {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+}
+.material-panel .compose-label .kind svg {
+  height: 14px;
+  width: 14px;
+}
+.chosen-pane {
+  background: #f5f7fb;
+  border-radius: 14px;
+  padding: 14px;
+}
+.chosen-items {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  max-height: 48dvh;
+}
+.chosen-items li {
+  display: grid;
+  gap: 3px 8px;
+  border: 1px solid #e2e7f0;
+  grid-template-columns: 23px minmax(0, 1fr);
+  padding: 10px 12px 6px;
+  border-radius: 10px;
+  background: white;
+  align-items: start;
+}
+.preview-grid .chosen-items li {
+  padding-block: 12px;
+}
+.chosen-items li > small,
+.item-moves {
+  grid-column: 2;
+}
+.order-no {
+  display: grid;
+  place-items: center;
+  background: var(--light-blue);
+  color: var(--deep);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  height: 22px;
+  width: 22px;
+}
+.item-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+}
+.material-panel .item-moves button {
+  gap: 3px;
+  min-height: 32px;
+  color: var(--muted);
+  padding: 4px 6px;
+  font-size: 13px;
+}
+.material-panel .item-moves button:hover:enabled {
+  background: var(--light-blue);
+  color: var(--blue);
+}
+.preview-grid {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.65fr);
+  min-height: 0;
+}
+.preview-grid pre {
+  min-height: 240px;
+}
+.copy-done {
+  color: #087765;
+  font-weight: 600;
+}
+@media (min-width: 1080px) {
+  .secondary-layout > .templates.picker {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1181px) {
+  .start-here .templates.picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1000px) {
+  .compose-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compose-filter input {
+    grid-column: 1/-1;
+  }
+  .source-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .material-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .compose-matches {
+    max-height: 29dvh;
+  }
+  .chosen-items {
+    max-height: none;
+  }
+  .chosen-pane {
+    padding: 11px;
+  }
+  .preview-grid .chosen-pane {
+    order: 2;
+  }
+  .material-panel .item-moves button {
+    min-height: 40px;
+  }
+  .material-panel .material-line {
+    gap: 6px;
+  }
+  .material-panel .material-text {
+    padding: 12px;
+    font-size: 13px;
+  }
+  .material-panel .file-warning {
+    margin: 5px 12px;
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .material-panel .manage-footer button {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .material-panel .manage-footer .link {
+    padding: 0;
+  }
+  .material-item {
+    padding: 11px;
+    gap: 8px;
+  }
+  .source-options {
+    gap: 7px;
+  }
+  .source-options label {
+    padding: 9px;
+    gap: 7px;
+  }
+  .source-options b {
+    font-size: 12px;
+  }
+  .import-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .import-fields label:first-child {
+    grid-column: 1/-1;
+  }
+  .material-panel :is(input:not([type='checkbox'], [type='file']), select, textarea) {
+    font-size: 16px;
+  }
+  .material-panel .material-fields textarea {
+    min-height: 150px;
+  }
+}
+@media (max-width: 650px) {
+  .material-tools {
+    width: 100%;
+    justify-content: space-evenly;
+    gap: 0;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 4px;
+  }
+  .asset-tools .compose-entry {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 490px) {
+  .result-set .filters:has(> select:nth-child(6)) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .result-set .filters:has(> select:nth-child(6)) select {
+    width: 100%;
+    max-width: none;
+  }
+  .result-set .filters:has(> select:nth-child(6)) .link {
+    grid-column: 1/-1;
+    justify-self: end;
+  }
+}
+@media (max-width: 430px) {
+  .material-tools svg {
+    display: none;
+  }
+  .asset-tools .material-tools button {
+    padding-inline: 5px;
+  }
+  .source-options {
+    grid-template-columns: 1fr;
+  }
+  .source-options label span {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    align-items: center;
+  }
+  .material-panel .manage-header p {
+    font-size: 11.5px;
+  }
+}

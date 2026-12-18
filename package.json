@@ -1,0 +1,13 @@
+{
+  "name": "my-ai-playbook",
+  "private": true,
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "start": "npm start --workspace web",
+    "build": "npm run build --workspace web",
+    "test": "node --test web/tests/*.test.mjs",
+    "test:browser": "npm run build && node web/tests/browser.mjs && node web/tests/workbench.mjs && node web/tests/asset-management.mjs && node web/tests/materials.mjs"
+  }
+}
