@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { join, dirname } from 'node:path'
-import { check, stat, atomic, hash } from './files.mjs'
+import { resolve, check, stat, atomic, hash } from './files.mjs'
 import { plans, exact, locked, message, conflict, execute } from './operations.mjs'
 import { snapshot, moveFree, removeKnown, contentVersion } from './trees.mjs'
 import { compare, copyPack, fileDiff, assetPath } from './skill-packages.mjs'
@@ -34,21 +34,39 @@ function pending(dir, name, own) {
   }
 }
 
-export function skillSync(project, db, home = homedir()) {
+export function skillSync(project, db, home = homedir(), collection) {
   const registry = skillTools(project, home),
-    tokens = plans(),
     observed = new Map()
   const scan = (input) => inventory(registry, db, observed, input)
 
+  const { tools, toolPreview, toolCommit, toolCancel } = registry
+  return {
+    scan,
+    ...transfers(project, db, registry, observed),
+    ...(collection ? { use: transfers(project, db, registry, observed, collection) } : {}),
+    tools,
+    toolPreview,
+    toolCommit,
+    toolCancel,
+  }
+}
+
+function transfers(project, db, registry, observed, collection) {
+  const tokens = plans()
   function inspect(item, own) {
     const rows = registry.rows(),
-      roots = (id) => registry.root(rows, id)
+      roots = (id) =>
+        collection && id === 'collection'
+          ? collection.source(item.origin.id, item.name, item.origin.version)
+          : registry.root(rows, id)
     const { root, name, to, targets } = item
     const incoming = to === 'library'
     const source = roots(root),
       dest = roots(to)
     const selected = incoming
-      ? [registry.lookup(rows, root)]
+      ? collection
+        ? [item.origin]
+        : [registry.lookup(rows, root)]
       : targets.map((id) => registry.lookup(rows, id, true))
     if (!incoming) for (const t of selected) conflict(roots(t.id) === dest)
     const related = incoming ? [] : rows.filter((t) => t.path === selected[0].path)
@@ -86,13 +104,28 @@ export function skillSync(project, db, home = homedir()) {
     })
     if (item.excluded || (shared && !item.ack)) view.action = 'skip'
     const version = hash(
-      JSON.stringify([live.version, identity(source), selected, related, linked]),
+      JSON.stringify([live.version, item.origin, identity(source), selected, related, linked]),
     )
     return { ...live, version, location: location(dest) }
   }
 
   function preview(input) {
-    exact(input, ['direction', 'target', 'targets', 'items', 'previous', 'revision'])
+    exact(input, [
+      'direction',
+      'target',
+      'targets',
+      'items',
+      'previous',
+      'revision',
+      ...(collection ? ['origin'] : []),
+    ])
+    if (collection) {
+      exact(input.origin, ['id', 'version'])
+      check(
+        typeof input.origin.id === 'string' && typeof input.origin.version === 'string',
+        '收藏来源无效',
+      )
+    }
     const { direction, target, targets, items, previous } = input
     const incoming = direction === 'import',
       multi = targets !== undefined
@@ -117,7 +150,8 @@ export function skillSync(project, db, home = homedir()) {
         isSlug(name) && [overwrite, ack, excluded].every((b) => typeof b === 'boolean'),
         '来源或包名无效',
       )
-      if (incoming) registry.lookup(rows, root)
+      if (collection) check(root === 'collection', '仅可使用开源收藏')
+      else if (incoming) registry.lookup(rows, root)
       else check(root === 'library', '仅可分发库内包')
       const groups = new Map()
       if (incoming) groups.set('library', [])
@@ -137,7 +171,18 @@ export function skillSync(project, db, home = homedir()) {
         check(!seen.has(key), '同名 Skill 只能保留一个来源，请调整选择')
         seen.add(key)
         const id = root + '/' + name + (multi ? '/' + to : '')
-        const choice = { id, root, name, to, targets: ids, multi, overwrite, excluded, ack }
+        const choice = {
+          ...(collection ? { origin: input.origin } : {}),
+          id,
+          root,
+          name,
+          to,
+          targets: ids,
+          multi,
+          overwrite,
+          excluded,
+          ack,
+        }
         let live
         try {
           live = inspect(choice)
@@ -210,6 +255,15 @@ export function skillSync(project, db, home = homedir()) {
       copyPack(live.source, live.text, staged)
       check(snapshot(staged).digest === expected, '暂存校验失败，原件已保留', 500)
       current(item, id)
+      // A personal entry may contain evidence embedded anywhere in its prose.
+      if (live.view.history) {
+        const file = resolve(project, live.view.history.split('/'), true)
+        if (!stat(file)) atomic(file, live.target.text)
+        const saved = fs.readFileSync(file, {
+          flag: fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW,
+        })
+        conflict(saved.equals(Buffer.from(live.target.text)), '历史记录校验失败，已保留个人版')
+      }
       record('publish')
       if (live.target) {
         fs.renameSync(destination, backup)
@@ -283,16 +337,5 @@ export function skillSync(project, db, home = homedir()) {
     })
     return response
   }
-  const { tools, toolPreview, toolCommit, toolCancel } = registry
-  return {
-    scan,
-    preview,
-    diff,
-    commit,
-    cancel: tokens.cancel,
-    tools,
-    toolPreview,
-    toolCommit,
-    toolCancel,
-  }
+  return { preview, diff, commit, cancel: tokens.cancel }
 }

@@ -79,7 +79,9 @@ export function Preview({
   content,
   follow,
   draft,
+  isolated = false,
 }: {
+  isolated?: boolean
   path: string
   content: string
   follow?: (href: string) => void
@@ -92,7 +94,7 @@ export function Preview({
         skipHtml
         components={{
           a: ({ href, children }) =>
-            href && /^https?:\/\//.test(href) ? (
+            !isolated && href && /^https?:\/\//.test(href) ? (
               <a href={href} rel="noreferrer" target="_blank">
                 {children}
               </a>
@@ -104,6 +106,7 @@ export function Preview({
               <span>{children}</span>
             ),
           img: ({ src, alt }) => {
+            if (isolated) return <span>{alt || '图片未加载'}</span>
             const url = String(src)
             const dest = destination(path, url)
             if (draft && /^draft-image\/[a-f0-9-]{36}\.(png|webp|jpeg)$/.test(url))

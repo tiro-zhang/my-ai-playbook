@@ -1,5 +1,6 @@
 import { type RefObject, useState, useEffect } from 'react'
 import {
+  Bookmark,
   Settings2,
   Blocks,
   ScanLine,
@@ -248,6 +249,10 @@ export function Results({
                   >
                     <Blocks />
                     Skills <span>{notes.filter((n) => kind(n) === 'skills').length}</span>
+                  </button>
+                  <button onClick={() => actions.manage({ mode: 'collection' })}>
+                    <Bookmark />
+                    开源收藏
                   </button>
                   <button onClick={() => actions.manage({ mode: 'tools' })}>
                     <Settings2 />

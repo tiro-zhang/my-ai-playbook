@@ -24,6 +24,7 @@ import { useProgress, snippet } from './Reuse'
 import { Stats } from './Stats'
 import { SkillTools } from './SkillTools'
 import './skill-tools.css'
+import { SkillCollection } from './SkillCollection'
 import { SkillSync } from './SkillSync'
 import { TrashDialog } from './TrashDialog'
 import { SkillFiles } from './FileReview'
@@ -421,6 +422,7 @@ function App() {
           </div>
         </footer>
       )}
+      {modal?.mode === 'collection' && <SkillCollection close={close} refresh={load} />}
       {modal?.mode === 'tools' && <SkillTools close={close} />}
       {(modal?.mode === 'import' || modal?.mode === 'export' || modal?.mode === 'multi') && (
         <SkillSync direction={modal.mode} close={close} refresh={load} />

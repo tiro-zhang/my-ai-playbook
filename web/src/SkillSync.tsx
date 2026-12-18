@@ -225,11 +225,20 @@ function SkillList({
 
 const flip = (ids: string[], id: string) =>
   ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
+export type CollectionOrigin = {
+  id: string
+  version: string
+  name: string
+  label: string
+  size: number
+  notices: string[]
+}
 export function SkillSync({
+  collection,
   direction,
   close,
   refresh,
-}: PanelProps & { direction: 'import' | 'export' | 'multi' }) {
+}: PanelProps & { collection?: CollectionOrigin; direction: 'import' | 'export' | 'multi' }) {
   const importing = direction === 'import',
     multi = direction === 'multi'
   const [revision, setRevision] = useState('')
@@ -240,8 +249,9 @@ export function SkillSync({
   const [data, setData] = useState<Scan>()
   const [matrix, setMatrix] = useState(false)
   const [batch, setBatch] = useState<Skill[]>([])
+  const channel = collection ? 'skill-collection/use' : 'skill-sync'
   const { plan, results, busy, error, run, reset, preview, commit } = usePlan<Skill>(
-    'skill-sync',
+    channel,
     refresh,
   )
   const step = results ? 3 : plan ? 2 : 1
@@ -250,6 +260,11 @@ export function SkillSync({
     title.current?.focus({ preventScroll: true })
   }, [step])
   const sources: Sources = { library: { label: '资产库', path: 'skills/' } }
+  if (collection)
+    sources.collection = {
+      label: '开源收藏',
+      path: 'open-source-skills/' + collection.id + '/package/',
+    }
   for (const t of tools) sources[t.id] = t
   const allowed = tools.filter((t) => t.enabled && t.active)
   const writable = allowed.filter((t) => t.write)
@@ -270,6 +285,23 @@ export function SkillSync({
       )
       setFrom(origin)
       setTargets(dest)
+      if (collection) {
+        const row: Skill = {
+          id: 'collection/' + collection.name,
+          root: 'collection',
+          name: collection.name,
+          size: collection.size,
+          count: 0,
+          entries: [],
+          action: 'skip',
+          changes: [],
+          status: 'new',
+          to: '',
+        }
+        setData({ items: [row], scannedAt: Date.now(), errors: [], pending: [], library: [] })
+        setSelected([row.id])
+        return
+      }
       if ((importing && !origin.length) || (direction === 'export' && !dest.length)) return
       const result = await api<Scan>(
         'skill-sync/scan',
@@ -297,6 +329,7 @@ export function SkillSync({
   function review(rows: Skill[], patch?: { id: string; changes: Partial<Skill> }) {
     const current = rows.map((r) => (r.id === patch?.id ? { ...r, ...patch.changes } : r))
     return preview({
+      ...(collection ? { origin: { id: collection.id, version: collection.version } } : {}),
       revision,
       direction: importing ? 'import' : 'export',
       ...(multi
@@ -329,7 +362,9 @@ export function SkillSync({
                 : step === 2
                   ? '核对' + submit + '内容'
                   : importing
-                    ? '扫描本机 Skill'
+                    ? collection
+                      ? '收录到我的 Skills'
+                      : '扫描本机 Skill'
                     : multi
                       ? '同步到工具'
                       : '同步到 Codex'}
@@ -339,13 +374,20 @@ export function SkillSync({
                 ? '仅表示本机文件处理结果，请在工具中核对加载情况。'
                 : step === 2
                   ? '核对目标、脚本和隐藏文件，存在差异的目录默认跳过。'
-                  : importing
-                    ? '按来源收录完整目录。共享关系仅显示已核对的位置。'
-                    : '从资产库选择完整包，预览各个目标的差异。'}
+                  : collection
+                    ? '仅复制已收藏的本地快照，请核对来源与许可。'
+                    : importing
+                      ? '按来源收录完整目录。共享关系仅显示已核对的位置。'
+                      : '从资产库选择完整包，预览各个目标的差异。'}
             </p>
           </div>
         </header>
         <div className="manage-body" key={step}>
+          {collection && (
+            <p className="collection-info">
+              {collection.label} · {collection.notices.join('、') || '许可待核对'}
+            </p>
+          )}
           {error && <Warning>{error}</Warning>}
           {results ? (
             <Results
@@ -419,6 +461,7 @@ export function SkillSync({
                       </div>
                     )}
                     <SkillReview
+                      channel={channel}
                       sources={sources}
                       row={row}
                       token={plan.token}
@@ -431,66 +474,68 @@ export function SkillSync({
             </div>
           ) : (
             <>
-              <div className="sync-source">
-                {importing || multi ? (
-                  <fieldset disabled={busy}>
-                    <legend>{importing ? '扫描来源' : '写入目标'}</legend>
-                    {(importing ? allowed : writable).map((t) => (
-                      <label key={t.id}>
-                        <input
-                          type="checkbox"
-                          checked={(importing ? from : targets).includes(t.id)}
-                          onChange={() => {
-                            reset()
-                            if (importing) {
-                              setFrom(flip(from, t.id))
-                              setData(undefined)
-                              setSelected([])
-                            } else setTargets(flip(targets, t.id))
-                          }}
-                        />
-                        <span>
-                          {t.icon} {t.label}
-                          <small>{t.path}</small>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                ) : (
-                  <label className="target-choice">
-                    写入目标
-                    <select
-                      aria-label="写入目标"
-                      disabled={busy}
-                      value={targets[0] ?? ''}
-                      onChange={(e) => void scan(false, true, [e.target.value])}
-                    >
-                      {!targets.length && (
-                        <option value="" disabled>
-                          请选择
-                        </option>
-                      )}
-                      {writable.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.label} · {t.path}
-                        </option>
+              {!(collection && importing) && (
+                <div className="sync-source">
+                  {importing || multi ? (
+                    <fieldset disabled={busy}>
+                      <legend>{importing ? '扫描来源' : '写入目标'}</legend>
+                      {(importing ? allowed : writable).map((t) => (
+                        <label key={t.id}>
+                          <input
+                            type="checkbox"
+                            checked={(importing ? from : targets).includes(t.id)}
+                            onChange={() => {
+                              reset()
+                              if (importing) {
+                                setFrom(flip(from, t.id))
+                                setData(undefined)
+                                setSelected([])
+                              } else setTargets(flip(targets, t.id))
+                            }}
+                          />
+                          <span>
+                            {t.icon} {t.label}
+                            <small>{t.path}</small>
+                          </span>
+                        </label>
                       ))}
-                    </select>
-                  </label>
-                )}
-                <button
-                  className="secondary"
-                  disabled={busy || (importing && !from.length)}
-                  onClick={() => void scan()}
-                >
-                  <RefreshCw />
-                  {importing ? '重新扫描' : '重新比较'}
-                </button>
-              </div>
+                    </fieldset>
+                  ) : (
+                    <label className="target-choice">
+                      写入目标
+                      <select
+                        aria-label="写入目标"
+                        disabled={busy}
+                        value={targets[0] ?? ''}
+                        onChange={(e) => void scan(false, true, [e.target.value])}
+                      >
+                        {!targets.length && (
+                          <option value="" disabled>
+                            请选择
+                          </option>
+                        )}
+                        {writable.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label} · {t.path}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    className="secondary"
+                    disabled={busy || (importing && !from.length)}
+                    onClick={() => void scan()}
+                  >
+                    <RefreshCw />
+                    {importing ? '重新扫描' : '重新比较'}
+                  </button>
+                </div>
+              )}
               {!!tools.some((t) => t.enabled && !t.active) && (
                 <p className="manage-sub">部分工具待激活，请在「管理工具」中核对。</p>
               )}
-              {data ? (
+              {collection ? null : data ? (
                 <>
                   {importing && (
                     <div className="matrix-switch">
@@ -541,10 +586,12 @@ export function SkillSync({
         <footer className="manage-footer">
           {results ? (
             <>
-              <button className="link" disabled={busy} onClick={() => void scan()}>
-                <RefreshCw />
-                {importing ? '再次扫描' : '重新比较'}
-              </button>
+              {!collection && (
+                <button className="link" disabled={busy} onClick={() => void scan()}>
+                  <RefreshCw />
+                  {importing ? '再次扫描' : '重新比较'}
+                </button>
+              )}
               <button className="primary" onClick={close} disabled={busy}>
                 <Check />
                 完成

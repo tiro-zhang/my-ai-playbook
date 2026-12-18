@@ -22,6 +22,7 @@ export type Skill = Manifest & {
   status: Status
   changes: Change[]
   action: 'create' | 'skip' | 'replace'
+  history?: string
   managed?: boolean
   aliases?: string[]
   targets?: string[]
@@ -40,7 +41,17 @@ type Contents = {
   after?: { text?: string; binary?: boolean }
 }
 
-function FileChange({ item, token, id }: { item: Change; token: string; id: string }) {
+function FileChange({
+  item,
+  token,
+  id,
+  channel,
+}: {
+  channel: string
+  item: Change
+  token: string
+  id: string
+}) {
   const [text, setText] = useState<Contents>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -49,7 +60,7 @@ function FileChange({ item, token, id }: { item: Change; token: string; id: stri
     setBusy(true)
     setError('')
     try {
-      setText(await api<Contents>('skill-sync/diff', { token, id, path: item.path }))
+      setText(await api<Contents>(channel + '/diff', { token, id, path: item.path }))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -136,12 +147,14 @@ function FileChange({ item, token, id }: { item: Change; token: string; id: stri
 }
 
 export function SkillReview({
+  channel = 'skill-sync',
   sources,
   row,
   token,
   update,
   busy,
 }: {
+  channel?: string
   sources: Sources
   row: Skill
   token: string
@@ -186,6 +199,11 @@ export function SkillReview({
       {row.missing && !row.excluded && row.action === 'create' && (
         <p className="manage-sub">确认后将创建缺失的目标目录。</p>
       )}
+      {row.history && (
+        <p className="manage-sub collection-info">
+          确认覆盖时将旧 SKILL.md 保存在本机 {row.history}，不含附件。已验证的个人版更新后需复查。
+        </p>
+      )}
       {row.managed && (
         <p className="manage-sub">
           {row.to === 'library'
@@ -201,7 +219,13 @@ export function SkillReview({
       {row.changes.length > 0 && (
         <div className="file-changes">
           {row.changes.map((change) => (
-            <FileChange key={change.path} item={change} token={token} id={row.id} />
+            <FileChange
+              channel={channel}
+              key={change.path}
+              item={change}
+              token={token}
+              id={row.id}
+            />
           ))}
         </div>
       )}

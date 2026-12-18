@@ -158,7 +158,10 @@ export function Results({
 }
 
 type Preview<T> = { token: string; items: T[] }
-export function usePlan<T>(channel: 'skill-sync' | 'assets', refresh: PanelProps['refresh']) {
+export function usePlan<T>(
+  channel: 'skill-sync' | 'assets' | 'skill-collection' | 'skill-collection/use',
+  refresh: PanelProps['refresh'],
+) {
   const [plan, setPlan] = useState<Preview<T>>()
   const [results, setResults] = useState<Outcome[]>()
   const [busy, setBusy] = useState(false)

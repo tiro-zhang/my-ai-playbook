@@ -26,7 +26,7 @@ export function fileList(dir) {
 }
 export const header = (name, body = '# 虚构示例\n') =>
   '---\nname: ' + name + '\ndescription: >-\n  本地\n  样例\nextra: [yes, no]\n---\n' + body
-export function fixture(t) {
+export function fixture(t, gitRunner) {
   const base = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'playbook-pack-')))
   const root = join(base, 'book'),
     home = join(base, 'home')
@@ -59,7 +59,7 @@ export function fixture(t) {
     fs.mkdirSync(join(dir, 'empty'))
     return dir
   }
-  const server = app(root, { home })
+  const server = app(root, { home, gitRunner })
   const listen = async () => {
     await new Promise((resolve, reject) =>
       server.on('error', reject).listen(0, '127.0.0.1', resolve),

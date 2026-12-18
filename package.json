@@ -8,6 +8,6 @@
     "start": "npm start --workspace web",
     "build": "npm run build --workspace web",
     "test": "node --test web/tests/*.test.mjs",
-    "test:browser": "npm run build && node web/tests/browser.mjs && node web/tests/workbench.mjs && node web/tests/asset-management.mjs && node web/tests/materials.mjs && node web/tests/multi-tool.mjs"
+    "test:browser": "npm run build && node web/tests/browser.mjs && node web/tests/workbench.mjs && node web/tests/asset-management.mjs && node web/tests/materials.mjs && node web/tests/multi-tool.mjs && node web/tests/collection.mjs"
   }
 }

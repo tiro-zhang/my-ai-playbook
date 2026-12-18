@@ -4,11 +4,11 @@ import { check, stat, hash } from './files.mjs'
 import { conflict } from './operations.mjs'
 import { uniqueName, contentVersion, snapshot, readChecked, summary } from './trees.mjs'
 import { isSlug, skillHeader } from './skill-header.mjs'
-import { transferText } from '../shared/markdown.mjs'
+import { inspect, transferText, setState } from '../shared/markdown.mjs'
 
 const entry = 'SKILL.md'
 export const assetPath = (name) => 'skills/' + name + '/' + entry
-export function pack(dir, name, optional = false, listings) {
+export function pack(dir, name, optional = false, listings, raw = false) {
   uniqueName(dir, name, 400, listings?.get(dir))
   const path = join(dir, name)
   if (!stat(path)) {
@@ -24,7 +24,7 @@ export function pack(dir, name, optional = false, listings) {
   const description = skillHeader(text, name, '')
   let plain
   try {
-    plain = transferText(text, null, true)
+    plain = raw ? text : transferText(text, null, true)
   } catch (error) {
     check(false, error.message)
   }
@@ -60,19 +60,35 @@ function changes(before, after) {
 export function compare(roots, db, choice, listings) {
   const { root, name, to, overwrite } = choice
   check(isSlug(name), 'Skill 目录名应使用小写英文、数字和连字符')
-  const source = pack(roots(root), name, false, listings)
-  const target = pack(roots(to), name, true, listings)
   const importing = to === 'library'
+  const raw = !!choice.origin && !importing
+  const source = pack(roots(root), name, false, listings, raw)
+  const target = pack(roots(to), name, true, listings, raw)
+  if (choice.origin && importing)
+    check(
+      source.text === source.plain && inspect(assetPath(name), source.text).state !== '已验证',
+      '第三方入口包含本库管理声明，请核对原文后再收录',
+    )
   // A resource-only update must not reformat the stored entry or its management comments.
-  const text =
-    importing && source.plain === target?.plain
+  let text = raw
+    ? source.text
+    : importing && source.plain === target?.plain
       ? target.text
       : transferText(source.text, target?.text, !importing)
-  const expected = replaceEntry(source.entries, text)
   const same =
     target &&
     contentVersion(replaceEntry(source.entries, source.plain)) ===
       contentVersion(replaceEntry(target.entries, target.plain))
+  if (
+    choice.origin &&
+    importing &&
+    !same &&
+    target &&
+    inspect(assetPath(name), target.text).state === '已验证'
+  ) {
+    text = setState(text, '需复查')
+  }
+  const expected = replaceEntry(source.entries, text)
   const status = !target ? 'new' : same ? 'same' : 'changed'
   const action =
     status === 'new' ? 'create' : status === 'changed' && overwrite ? 'replace' : 'skip'
@@ -87,6 +103,10 @@ export function compare(roots, db, choice, listings) {
     entries: source.entries,
     ...summary(source.entries),
     changes: same ? [] : changes(target?.entries ?? [], expected),
+    history:
+      choice.origin && importing && status === 'changed'
+        ? '.playbook/skill-history/' + name + '/' + hash(target.text) + '.md'
+        : undefined,
     managed: source.text !== text || !!(target && target.plain !== target.text),
   }
   const version = hash(

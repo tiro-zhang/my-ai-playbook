@@ -1,0 +1,212 @@
+.sync-tools {
+  flex-wrap: wrap;
+}
+.collection,
+.collection-info {
+  overflow-wrap: anywhere;
+}
+.collection-bar,
+.collection-tags,
+.source-list button,
+.collection-item.selectable {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.collection-bar,
+.collection-tags {
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.collection-bar input,
+.collection input:not([type='checkbox']),
+.collection textarea {
+  padding: 10px 13px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  font: inherit;
+  color: inherit;
+}
+.collection-bar input {
+  flex: 1 1 240px;
+}
+.collection-bar button {
+  margin-left: auto;
+}
+.collection-filter input {
+  flex-basis: 110px;
+}
+.collection-filter button {
+  min-width: 92px;
+}
+.collection-filter + .collection-tags {
+  max-height: 16dvh;
+  overflow-y: auto;
+}
+.collection-empty {
+  text-align: center;
+  padding: 50px 12px;
+  color: var(--muted);
+}
+.collection-empty strong {
+  display: block;
+  color: var(--deep);
+  font-size: 17px;
+  margin: 12px 0 6px;
+}
+.collection .collection-empty svg {
+  width: 38px;
+  height: 38px;
+  color: var(--blue);
+}
+.collection .collection-item {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  text-align: left;
+  margin: 10px 0;
+  background: white;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.collection button.collection-item:hover,
+.collection .selectable:has(:checked) {
+  background: #f7f6ff;
+  border-color: #b8afff;
+}
+.collection .collection-item.selectable {
+  display: flex;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.collection .selectable input {
+  flex: none;
+  margin-top: 3px;
+}
+.collection-item span {
+  min-width: 0;
+}
+.collection-item strong {
+  font-size: 16px;
+  color: var(--deep);
+}
+.collection-item p,
+.collection-info {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0 10px;
+}
+.collection-item small {
+  display: block;
+  margin-top: 4px;
+}
+.collection-tags {
+  margin: 6px 0 0;
+  gap: 6px;
+}
+.collection-tags span,
+.collection-tags button {
+  font-size: 12px;
+  color: var(--blue);
+  background: var(--light-blue);
+  padding: 4px 9px;
+  border-radius: 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.collection-notes {
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.collection-notes summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+}
+.collection-notes label {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+}
+.collection-notes textarea {
+  resize: vertical;
+}
+.source-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 27%) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.source-list,
+.source-text pre {
+  max-height: 42dvh;
+  overflow: auto;
+}
+.source-list strong,
+.source-text > strong {
+  display: block;
+  margin: 7px 0;
+  font-size: 13px;
+}
+.source-list button {
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+  font-size: 13px;
+}
+.source-list svg {
+  flex: none;
+}
+.source-list button[aria-pressed='true'],
+.source-list button:hover {
+  background: var(--light-blue);
+  color: var(--blue);
+}
+.source-text pre {
+  background: #f5f6fa;
+  border-radius: 12px;
+  padding: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .source-grid {
+    grid-template-columns: 100%;
+  }
+  .source-list {
+    max-height: 130px;
+  }
+  .collection-bar button {
+    margin-left: 0;
+  }
+  .collection .manage-footer button {
+    font-size: 13px;
+    padding: 7px 9px;
+  }
+  .collection .manage-footer {
+    gap: 6px;
+  }
+}
+
+.collection-reader {
+  padding: 0 10px;
+  margin-top: 10px;
+  max-height: 42dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.source-text .pack-tabs {
+  display: inline-flex;
+}

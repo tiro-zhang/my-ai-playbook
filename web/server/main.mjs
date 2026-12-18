@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { library } from './library.mjs'
 import { check } from './files.mjs'
+import { cleanGitTemps } from './shallow-git.mjs'
+import { skillCollection } from './skill-collection.mjs'
 import { skillSync } from './skill-sync.mjs'
 import { assetTrash } from './trash.mjs'
 import { materialImport } from './material-import.mjs'
@@ -13,15 +15,19 @@ const files = {
   '/main.css': ['../dist/workbench/main.css', 'text/css'],
   '/main.js': ['../dist/workbench/main.js', 'text/javascript'],
 }
-export function app(root, { home } = {}) {
+export function app(root, { home, gitRunner } = {}) {
   const data = library(root)
-  const sync = skillSync(root, data, home)
+  const collection = skillCollection(root, gitRunner)
+  const { use, ...sync } = skillSync(root, data, home, collection)
   const actions = new Map(Object.entries(sync).map(([key, run]) => ['/api/skill-sync/' + key, run]))
+  for (const [key, run] of Object.entries(collection.actions))
+    actions.set('/api/skill-collection/' + key, run)
+  for (const [key, run] of Object.entries(use)) actions.set('/api/skill-collection/use/' + key, run)
   for (const [key, run] of Object.entries(assetTrash(root, data)))
     actions.set('/api/assets/' + key, run)
   for (const [key, run] of Object.entries(materialImport(root, data, home)))
     actions.set('/api/material-import/' + key, run)
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
@@ -105,7 +111,7 @@ export function app(root, { home } = {}) {
         check(false, '请求格式错误')
       }
       check(payload && typeof payload === 'object', '请求格式错误')
-      if (actions.has(route)) return res.end(JSON.stringify(actions.get(route)(payload)))
+      if (actions.has(route)) return res.end(JSON.stringify(await actions.get(route)(payload)))
       if (discard) return res.end(JSON.stringify(data.drafts.discard({ ...payload, id: draft[1] })))
       if (route === '/api/drafts') return res.end(JSON.stringify(data.drafts.save(payload)))
       res.end(JSON.stringify(route === '/api/save' ? data.save(payload) : data.favorite(payload)))
@@ -118,9 +124,13 @@ export function app(root, { home } = {}) {
       )
     }
   })
+  server.on('close', collection.close)
+  return server
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.once('exit', cleanGitTemps)
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(0))
   const port = Number(process.env.PORT || 4321)
   app(fileURLToPath(new URL('../../', import.meta.url))).listen(port, '127.0.0.1', () =>
     console.log('My AI Playbook  http://127.0.0.1:' + port),
