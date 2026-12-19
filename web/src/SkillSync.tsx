@@ -12,7 +12,8 @@ import {
   Upload,
 } from 'lucide-react'
 import { Dialog } from './Reader'
-import { api } from './model'
+import { api, type Personal } from './model'
+import { Classification } from './Classification'
 import { usePlan, type PanelProps, FileTree, Results, Warning, bytes } from './FileReview'
 import { SkillReview, type Skill, type Status, type Root } from './SkillDiff'
 
@@ -234,13 +235,19 @@ export type CollectionOrigin = {
   notices: string[]
 }
 export function SkillSync({
+  personal,
   collection,
   direction,
   close,
   refresh,
-}: PanelProps & { collection?: CollectionOrigin; direction: 'import' | 'export' | 'multi' }) {
+}: PanelProps & {
+  personal?: Personal
+  collection?: CollectionOrigin
+  direction: 'import' | 'export' | 'multi'
+}) {
   const importing = direction === 'import',
     multi = direction === 'multi'
+  const [classify, setClassify] = useState(false)
   const [revision, setRevision] = useState('')
   const [tools, setTools] = useState<Tool[]>([])
   const [from, setFrom] = useState<string[]>([])
@@ -285,12 +292,14 @@ export function SkillSync({
       )
       setFrom(origin)
       setTargets(dest)
-      if (collection) {
+      if (collection || personal) {
+        const root = personal ? 'library' : 'collection'
+        const name = personal ? personal.path.split('/')[1] : collection!.name
         const row: Skill = {
-          id: 'collection/' + collection.name,
-          root: 'collection',
-          name: collection.name,
-          size: collection.size,
+          id: root + '/' + name,
+          root,
+          name,
+          size: collection?.size ?? 0,
           count: 0,
           entries: [],
           action: 'skip',
@@ -329,6 +338,7 @@ export function SkillSync({
   function review(rows: Skill[], patch?: { id: string; changes: Partial<Skill> }) {
     const current = rows.map((r) => (r.id === patch?.id ? { ...r, ...patch.changes } : r))
     return preview({
+      personal,
       ...(collection ? { origin: { id: collection.id, version: collection.version } } : {}),
       revision,
       direction: importing ? 'import' : 'export',
@@ -348,6 +358,21 @@ export function SkillSync({
   const submit = importing ? '收录' : '同步'
   const Icon = step === 3 ? CircleCheck : importing ? ScanLine : Upload
   const labels = (ids?: string[]) => ids?.map((id) => sources[id].label).join('、')
+  const imported =
+    results?.flatMap((row) =>
+      importing && row.path && row.revision && ['created', 'updated'].includes(row.status)
+        ? [{ path: row.path, revision: row.revision }]
+        : [],
+    ) ?? []
+  if (classify)
+    return (
+      <Classification
+        imported
+        items={imported}
+        refresh={refresh}
+        close={() => setClassify(false)}
+      />
+    )
   return (
     <Dialog close={close} wide busy={busy}>
       <div className="manage-panel">
@@ -365,24 +390,31 @@ export function SkillSync({
                     ? collection
                       ? '收录到我的 Skills'
                       : '扫描本机 Skill'
-                    : multi
-                      ? '同步到工具'
-                      : '同步到 Codex'}
+                    : personal
+                      ? '同步此 Skill'
+                      : multi
+                        ? '同步到工具'
+                        : '同步到 Codex'}
             </h2>
             <p>
               {step === 3
                 ? '仅表示本机文件处理结果，请在工具中核对加载情况。'
                 : step === 2
                   ? '核对目标、脚本和隐藏文件，存在差异的目录默认跳过。'
-                  : collection
-                    ? '仅复制已收藏的本地快照，请核对来源与许可。'
-                    : importing
-                      ? '按来源收录完整目录。共享关系仅显示已核对的位置。'
-                      : '从资产库选择完整包，预览各个目标的差异。'}
+                  : personal
+                    ? '同步完整个人包，请选择写入目标。'
+                    : collection
+                      ? '仅复制已收藏的本地快照，请核对来源与许可。'
+                      : importing
+                        ? '按来源收录完整目录。共享关系仅显示已核对的位置。'
+                        : '从资产库选择完整包，预览各个目标的差异。'}
             </p>
           </div>
         </header>
         <div className="manage-body" key={step}>
+          {personal && (
+            <p className="collection-info">个人资产库 · {personal.path.slice(0, -8)} · 完整目录</p>
+          )}
           {collection && (
             <p className="collection-info">
               {collection.label} · {collection.notices.join('、') || '许可待核对'}
@@ -399,7 +431,17 @@ export function SkillSync({
                 const failed = batch
                   .filter((r) => ids.includes(r.id))
                   .map((r) => ({ ...r, ack: false, excluded: false, overwrite: false }))
-                setSelected(failed.map((r) => r.root + '/' + r.name))
+                const packages = [...new Set(failed.map((r) => r.root + '/' + r.name))]
+                setSelected(packages)
+                if (multi) {
+                  // Returning to the picker after a retry must not reselect successful
+                  // destinations or invent a new cross-product of packages and tools.
+                  setTargets(
+                    packages.length === 1
+                      ? [...new Set(failed.flatMap((r) => r.targets ?? []))]
+                      : [],
+                  )
+                }
                 void review(failed)
               }}
             />
@@ -528,14 +570,14 @@ export function SkillSync({
                     onClick={() => void scan()}
                   >
                     <RefreshCw />
-                    {importing ? '重新扫描' : '重新比较'}
+                    {personal ? '刷新工具' : importing ? '重新扫描' : '重新比较'}
                   </button>
                 </div>
               )}
               {!!tools.some((t) => t.enabled && !t.active) && (
                 <p className="manage-sub">部分工具待激活，请在「管理工具」中核对。</p>
               )}
-              {collection ? null : data ? (
+              {collection || personal ? null : data ? (
                 <>
                   {importing && (
                     <div className="matrix-switch">
@@ -586,7 +628,17 @@ export function SkillSync({
         <footer className="manage-footer">
           {results ? (
             <>
-              {!collection && (
+              {imported.length > 0 && (
+                <button
+                  data-first
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => setClassify(true)}
+                >
+                  继续分类
+                </button>
+              )}
+              {!collection && !personal && (
                 <button className="link" disabled={busy} onClick={() => void scan()}>
                   <RefreshCw />
                   {importing ? '再次扫描' : '重新比较'}
@@ -629,7 +681,12 @@ export function SkillSync({
           ) : (
             <>
               <small>
-                已选 {chosen.length} 项 · {bytes(chosen.reduce((sum, x) => sum + x.size, 0))}
+                {personal
+                  ? '当前包 · ' + personal.path.split('/')[1]
+                  : '已选 ' +
+                    chosen.length +
+                    ' 项 · ' +
+                    bytes(chosen.reduce((sum, x) => sum + x.size, 0))}
               </small>
               <button className="secondary" disabled={busy} onClick={close}>
                 取消

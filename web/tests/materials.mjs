@@ -86,6 +86,7 @@ try {
   }
   await page.goto(url + '/#all')
   await button('组合使用', page).waitFor()
+  await click('导入', page)
   await click('扫描本机规则', page)
   assert.equal(requests.length, 0)
   await click('开始扫描')
@@ -108,6 +109,7 @@ try {
   await click('完成')
   assert.equal(db.list().notes.find((n) => n.path === rulePath).reuse.snippet, rule)
   assert.equal(fs.readFileSync(source, 'utf8'), secret + '\n' + rule)
+  await click('导入', page)
   await click('导入 Markdown', page)
   await dialog.locator('input[type=file]').setInputFiles({
     name: '订单服务概览.MD',

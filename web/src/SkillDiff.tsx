@@ -168,6 +168,11 @@ export function SkillReview({
     <article className="review-item">
       <div className="review-title">
         <h3>{row.name}</h3>
+        {!row.error && (
+          <small>
+            完整包 · {row.count} 个文件 · {bytes(row.size)}
+          </small>
+        )}
         <span data-tone={row.action}>
           {row.error
             ? '不可操作'

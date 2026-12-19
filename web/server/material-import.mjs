@@ -86,6 +86,11 @@ function target(item) {
   // A title is literal text, including any Markdown link or inline formatting syntax.
   const title = name.replace(/[!#&*[\]_`~]/g, '\\$&')
   const content = '# ' + title + '\n\n' + materialSection(body) + '\n'
+  checkEditable(type, name, path, content)
+  return { path, content }
+}
+
+export function checkEditable(type, name, path, content) {
   // Check both editor requests after wrapping and JSON escaping. A draft update
   // includes the UUID and SHA-256 revision and is always larger than its first save.
   const revision = hash(content)
@@ -97,7 +102,6 @@ function target(item) {
     '生成的 Markdown 超过 4 MiB 保存限制，请缩减正文或过长的代码围栏',
     413,
   )
-  return { path, content }
 }
 
 export function materialImport(project, db, home = homedir()) {

@@ -97,8 +97,103 @@ dialog .asset-index {
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
 }
+.scene-list .scene-manage {
+  color: var(--blue);
+  margin-top: 6px;
+}
+.hero .scene-rail {
+  flex-wrap: wrap;
+  max-width: min(100%, 790px);
+  display: flex;
+  position: relative;
+  gap: 5px;
+}
+.scene-rail button {
+  max-width: 100%;
+}
+.hero .scene-rail button {
+  padding-inline: 10px;
+}
+.scene-rail button svg {
+  flex: none;
+}
+.scene-warning {
+  color: #915410;
+  display: block;
+  white-space: normal;
+}
+.new-scene,
+.scene-settings li,
+.empty-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.new-scene input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+.scene-settings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  max-height: 43dvh;
+}
+.scene-settings li {
+  min-height: 46px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.scene-settings li > span:first-child {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.scene-settings small {
+  color: var(--muted);
+  margin-left: 10px;
+}
+.scene-settings [aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.scene-kept {
+  width: 36px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+}
 .category-toggle-label {
   display: none;
+}
+.desk .catalog-heading {
+  gap: 4px;
+}
+.catalog-heading .asset-tools {
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+  background: none;
+  border: 0;
+  color: var(--ink2);
+}
+.catalog-heading .asset-tools .compose-entry {
+  background: none;
+  color: var(--ink2);
+  padding-inline: 10px;
+}
+.catalog-heading .asset-tools .compose-entry:hover {
+  background: var(--soft);
+  color: var(--blue);
+}
+.asset-tools button > svg,
+.skill-shortcuts button > svg {
+  width: 16px;
+  height: 16px;
 }
 .asset-tools .action-menu > button svg:last-child,
 .skill-shortcuts .action-menu > button svg:last-child {
@@ -150,6 +245,25 @@ dialog .asset-index {
 .action-menu .menu-options button > svg:nth-child(2) {
   margin-left: auto;
 }
+.skill-shortcuts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -6px 0 16px;
+}
+.skill-shortcuts > button,
+.skill-shortcuts .action-menu > button {
+  padding: 7px 10px;
+  font-size: 14px;
+  color: #6043aa;
+  background: #f4f1fd;
+}
+.batch-strip button:disabled {
+  opacity: 0.5;
+}
+.batch-strip details[open] {
+  flex-basis: 100%;
+}
 @media (max-width: 1020px) {
   .catalog-heading .toggle-index {
     width: auto;
@@ -184,6 +298,270 @@ dialog .asset-index {
     flex-direction: row-reverse;
     justify-content: space-between;
   }
+  .catalog-heading .asset-tools {
+    width: 100%;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .asset-tools > button,
+  .asset-tools .action-menu > button,
+  .asset-tools .compose-entry,
+  .skill-shortcuts > button,
+  .skill-shortcuts .action-menu > button {
+    font-size: 13px;
+    min-height: 38px;
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  .asset-tools .action-menu > button > svg:first-child,
+  .skill-shortcuts > button > svg,
+  .skill-shortcuts .action-menu > button > svg:first-child {
+    display: none;
+  }
+  .skill-shortcuts {
+    margin-top: 0;
+    gap: 4px;
+  }
+  .asset-tools button.compose-entry {
+    padding-inline: 4px !important;
+  }
+  .batch-strip {
+    gap: 4px;
+    padding: 8px;
+  }
+  .batch-strip details {
+    flex-basis: 100%;
+  }
+  .hero .scene-rail button {
+    padding-inline: 7px;
+  }
+  .hero .scene-rail {
+    gap: 3px;
+  }
+  .scene-rail button svg {
+    display: none;
+  }
+}
+/* Personal package actions and read-only document area. */
+.card-entry-path {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.paper .package-panel {
+  border: 1px solid #e1def8;
+  border-radius: 12px;
+  background: linear-gradient(105deg, #f7f6ff, #fbfbfe);
+  padding: 14px 16px;
+  margin-block: 16px 22px;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.package-panel p {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  margin: 0;
+}
+.package-info,
+.check-run,
+.tool-choices label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.package-info small,
+.tool-choices small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.package-info small,
+.tool-choices label small {
+  margin-left: auto;
+}
+.package-info small {
+  min-width: 10.5em;
+  text-align: right;
+}
+.package-info b {
+  color: #6443a1;
+  overflow-wrap: anywhere;
+}
+
+.package-bar button svg,
+.package-panel button svg {
+  width: 16px;
+  height: 16px;
+}
+.package-bar button:disabled,
+.package-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tool-check > .link {
+  font-size: 13px;
+  min-height: 28px;
+  gap: 6px;
+}
+.tool-choices {
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 6px;
+}
+.tool-choices label {
+  cursor: pointer;
+  min-height: 36px;
+  padding-block: 5px;
+}
+.tool-choices input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+}
+.tool-choices .check-run {
+  margin-top: 10px;
+}
+.tool-choices .check-run button {
+  min-height: 32px;
+  font-size: 13px;
+}
+.file-tree li > button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 4px;
+  font-size: 13px;
+}
+.file-tree li > button[aria-current] {
+  background: var(--soft);
+  font-weight: 600;
+}
+.paper .attachment .raw {
+  white-space: pre;
+  overflow: auto;
+  overflow-wrap: normal;
+  line-height: 1.65;
+}
+.attachment .markdown pre,
+.attachment .scrollTable {
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+}
+.paper .action-menu .menu-options button {
+  color: var(--bad);
+}
+.paper .action-menu .menu-options {
+  width: 150px;
+}
+.readbar {
+  flex-wrap: wrap;
+}
+@container (max-width:420px) {
+  .paper .package-panel {
+    padding: 12px;
+  }
+  .paper .choices {
+    gap: 4px;
+  }
+  .paper .choices button {
+    padding-inline: 7px;
+  }
+  .readbar button:not(.icon) {
+    font-size: 12px;
+  }
+}
+/* Batch review shares the same dialog and footer as import. */
+.classification-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+.classification-fields label {
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+  min-width: 0;
+}
+.classification-fields input {
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.classification-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 20px;
+}
+.classification-picks button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 13px;
+  padding: 6px 8px;
+  background: var(--soft);
+  max-width: 100%;
+}
+.classification-picks svg {
+  flex: none;
+  width: 15px;
+}
+.classification-row {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.classification-row > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.classification-row b {
+  font-size: 13px;
+  color: var(--blue);
+  white-space: nowrap;
+}
+.classification-change {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 34px 1fr 20px 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.classification-change svg {
+  width: 16px;
+  color: var(--muted);
+}
+.classification-change span:last-child {
+  font-weight: 550;
+}
+.classification .file-warning {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 580px) {
+  .classification-fields {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .classification-row {
+    padding: 10px;
+  }
+  .classification-change {
+    gap: 6px;
+  }
+  .classification .manage-footer button {
+    padding-inline: 10px;
+  }
 }
 @media (max-width: 1020px) {
   .library-layout > .asset-index,
@@ -192,5 +570,88 @@ dialog .asset-index {
   }
   .desk:has(.asset-index) .listing {
     max-width: calc(100% - 417px);
+  }
+}
+.package-panel > .file-loading {
+  position: absolute;
+  top: 68px;
+  right: 16px;
+  max-width: calc(100% - 32px);
+  padding: 7px 14px;
+  border-radius: 9px;
+  background: #15243f;
+  color: white;
+  pointer-events: none;
+  box-shadow: 0 4px 20px #1630691f;
+  z-index: 3;
+}
+.check-expired {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0;
+}
+
+.package-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 18px;
+  flex: none;
+  background: #f7f7fd;
+  color: var(--ink2);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.package-file {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+}
+.package-file span,
+.package-file b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.package-file b {
+  flex-shrink: 0;
+  max-width: 100%;
+  font-weight: 600;
+}
+.package-file span {
+  color: var(--muted);
+}
+.package-bar button {
+  gap: 5px;
+  flex: none;
+  min-height: 32px;
+  font-size: 13px;
+}
+.package-bar .secondary {
+  padding: 4px 10px;
+}
+@container (max-width:510px) {
+  .package-bar {
+    padding: 4px 10px;
+    gap: 9px;
+    font-size: 12px;
+  }
+  .package-bar button {
+    font-size: 12px;
+    gap: 3px;
+    min-height: 34px;
+  }
+  .package-bar .secondary {
+    padding: 4px 7px;
+  }
+  .package-bar button span span,
+  .package-file span {
+    display: none;
+  }
+  .package-bar button svg {
+    width: 14px;
+    height: 14px;
   }
 }

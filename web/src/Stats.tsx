@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { types, kinds, kind, statuses, formatDay, type Note } from './model'
-import { unique } from '../shared/markdown.mjs'
+import { sceneLabel } from '../shared/scenes.mjs'
+import { useScenes } from './Scenes'
 import { Dialog } from './Reader'
 
 function Charts({ assets, go }: { assets: Note[]; go: (page: string) => void }) {
@@ -41,7 +42,11 @@ function Charts({ assets, go }: { assets: Note[]; go: (page: string) => void }) 
       <section>
         <div className="bar">
           <h3>积累趋势</h3>
-          <select aria-label="积累趋势范围" value={range} onChange={(e) => setRange(+e.target.value)}>
+          <select
+            aria-label="积累趋势范围"
+            value={range}
+            onChange={(e) => setRange(+e.target.value)}
+          >
             <option value="7">近 7 天</option>
             <option value="30">近 30 天</option>
           </select>
@@ -87,7 +92,7 @@ export function Stats({
   scene: (name: string) => void
 }) {
   const assets = notes.filter((n) => kind(n) !== 'inbox')
-  const scenes = unique(assets.flatMap((n) => n.info.scenes))
+  const scenes = useScenes().scenes.filter((s) => s.count)
   return (
     <Dialog close={close} wide>
       <h2>资产统计</h2>
@@ -111,13 +116,9 @@ export function Stats({
           <h3>按场景查看</h3>
           <small>同一篇资产可属于多个场景。</small>
           <div className="topics">
-            {scenes.map((name) => (
+            {scenes.map(({ name, count }) => (
               <button key={name} onClick={() => scene(name)}>
-                {name} ·{' '}
-                {
-                  assets.filter((n) => n.info.scenes.some((x) => x.toLowerCase() === name.toLowerCase()))
-                    .length
-                }
+                {sceneLabel(name)} · {count}
               </button>
             ))}
           </div>

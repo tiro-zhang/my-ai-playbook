@@ -4,8 +4,23 @@ import { randomUUID } from 'node:crypto'
 import { atomic, check, hash, resolve, stat } from './files.mjs'
 import { notePath } from './library.mjs'
 import { conflict, exact, execute, locked, message, plans } from './operations.mjs'
-import { directory, moveFree, removeKnown, snapshot, summary, uniqueName } from './trees.mjs'
+import {
+  directory,
+  moveFree,
+  readChecked,
+  removeKnown,
+  snapshot,
+  summary,
+  uniqueName,
+} from './trees.mjs'
 import { linkedPaths } from '../shared/markdown.mjs'
+import {
+  documentVersion,
+  isDocument,
+  maxTextBytes,
+  previewText,
+  tooLarge,
+} from './skill-documents.mjs'
 
 const base = ['.playbook', 'trash']
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
@@ -277,16 +292,48 @@ export function assetTrash(project, db) {
       }),
     )
   }
-  function files(input) {
-    exact(input, ['path'])
-    check(formal(input.path)[0] === 'skills', '请选择库内 Skill')
-    const { file } = location(input.path)
-    const { entries } = snapshot(file)
-    check(
-      entries.some((e) => e.type === 'file' && e.path === 'SKILL.md'),
-      '找不到入口文件',
-    )
-    return { entries, ...summary(entries) }
+  function manifest(path, revision) {
+    check(formal(path)[0] === 'skills', '请选择库内 Skill')
+    const { file } = location(path)
+    const { entries, version } = snapshot(file)
+    const main = entries.find((e) => e.type === 'file' && e.path === 'SKILL.md')
+    check(main, '找不到入口文件')
+    if (revision !== undefined)
+      conflict(db.revisionFor(path, main.hash) === revision, '入口已变化，请刷新后重新核对')
+    return { entries, packageVersion: version }
   }
-  return { trash, preview, commit, cancel: tokens.cancel, files }
+  function files(input) {
+    exact(input, ['path', 'revision'])
+    const tree = manifest(input.path, input.revision)
+    return { ...tree, ...summary(tree.entries) }
+  }
+  function skillFile(input) {
+    exact(input, ['path', 'revision', 'packageVersion', 'file', 'documentVersion'])
+    const { path, revision, packageVersion, file } = input
+    check(typeof revision === 'string' && typeof packageVersion === 'string', '请先核对入口和目录')
+    const tree = manifest(path, revision)
+    conflict(tree.packageVersion === packageVersion, 'Skill 目录已变化，请刷新后重新核对')
+    const entry = tree.entries.find((e) => e.type === 'file' && e.path === file)
+    function verifyHit() {
+      if (input.documentVersion === undefined) return
+      const { file: dir } = location(path)
+      conflict(
+        entry &&
+          isDocument(file) &&
+          !entry.exec &&
+          documentVersion(dir, input, file, entry.hash) === input.documentVersion,
+        '文件已变化，请重新检索',
+      )
+    }
+    verifyHit()
+    check(entry, '文件不在当前包的清单中')
+    const info = { file, size: entry.size }
+    if (entry.size > maxTextBytes) return { ...info, reason: tooLarge }
+    // Only the matched, verified manifest path can reach the filesystem.
+    const parts = [...notePath(path).slice(0, -1), ...entry.path.split('/')]
+    const bytes = readChecked(resolve(project, parts, false, 409), entry)
+    verifyHit()
+    return { ...info, ...previewText(file, bytes) }
+  }
+  return { trash, preview, commit, cancel: tokens.cancel, files, 'skill-file': skillFile }
 }

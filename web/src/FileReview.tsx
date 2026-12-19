@@ -9,8 +9,7 @@ import {
   AlertTriangle,
   RotateCcw,
 } from 'lucide-react'
-import { api, type Note } from './model'
-import { Dialog } from './Reader'
+import { api } from './model'
 
 export type FileEntry = {
   path: string
@@ -21,6 +20,8 @@ export type FileEntry = {
 }
 export type Manifest = { entries: FileEntry[]; size: number; count: number }
 export type Outcome = {
+  path?: string
+  revision?: string
   targets?: string[]
   id: string
   name: string
@@ -37,23 +38,45 @@ export function bytes(n: number) {
   return (n / 1024 ** 2).toFixed(1) + ' MiB'
 }
 
-export function FileTree({ entries }: { entries: FileEntry[] }) {
+export function FileTree({
+  entries,
+  select,
+  current,
+}: {
+  entries: FileEntry[]
+  select?: (path: string) => void
+  current?: string
+}) {
   return (
     <ul className="file-tree">
       {entries.map((f) => {
         const Icon = f.type === 'dir' ? Folder : f.exec ? FileCode2 : File
         const path = f.path.split('/')
+        const name = (
+          <span title={f.path}>
+            <span className="file-prefix">
+              {path.slice(0, -1).join('/')}
+              {path.length > 1 ? '/' : ''}
+            </span>
+            {path.at(-1)}
+            {f.type === 'dir' ? '/' : ''}
+          </span>
+        )
         return (
           <li key={f.path} style={{ paddingInlineStart: Math.min(path.length - 1, 6) * 13 }}>
             <Icon />
-            <span title={f.path}>
-              <span className="file-prefix">
-                {path.slice(0, -1).join('/')}
-                {path.length > 1 ? '/' : ''}
-              </span>
-              {path.at(-1)}
-              {f.type === 'dir' ? '/' : ''}
-            </span>
+            {select && f.type === 'file' ? (
+              <button
+                className="link"
+                aria-current={f.path === current ? 'page' : undefined}
+                aria-label={f.path}
+                onClick={() => select(f.path)}
+              >
+                {name}
+              </button>
+            ) : (
+              name
+            )}
             {!!f.exec && <b>可执行</b>}
             {f.type === 'file' && <small>{bytes(f.size)}</small>}
           </li>
@@ -73,29 +96,6 @@ export function Files({ data, open = false }: { data: Manifest; open?: boolean }
       </summary>
       <FileTree entries={data.entries} />
     </details>
-  )
-}
-
-export function SkillFiles({ note, close }: { note: Note; close: () => void }) {
-  const [tree, setTree] = useState<Manifest>()
-  const [error, setError] = useState('')
-  useEffect(() => {
-    void api<Manifest>('assets/files', { path: note.path })
-      .then(setTree)
-      .catch((e) => setError(e.message))
-  }, [note.path])
-  return (
-    <Dialog close={close}>
-      <h2>Skill 目录</h2>
-      <p className="help">{note.path.slice(0, -8)}</p>
-      {error ? (
-        <Warning>{error}</Warning>
-      ) : tree ? (
-        <Files data={tree} open />
-      ) : (
-        <p role="status">正在读取文件…</p>
-      )}
-    </Dialog>
   )
 }
 
@@ -171,6 +171,7 @@ export function usePlan<T>(
     | 'plugins'
     | 'plugins/extract'
     | 'plugins/install'
+    | 'classification'
     | 'skill-sync'
     | 'assets'
     | 'skill-collection'

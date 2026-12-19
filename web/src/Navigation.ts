@@ -1,10 +1,28 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { initial, type Scope } from './Lookup'
-import { kinds, type Note } from './model'
+import { kinds, type Note, type Personal } from './model'
+import type { PreparedHit } from './PersonalSkill'
+import type { Position } from './DocumentSearch'
 import { destination, slug } from '../shared/markdown.mjs'
 
-type Place = { path: string; anchor?: string; top: number }
-type Trail = { past: Place[]; current?: Place; future: Place[]; selected?: string }
+export type Place = {
+  path: string
+  anchor?: string
+  top: number
+  file?: string
+  packageVersion?: string
+  revision?: string
+  documentVersion?: string
+  position?: Pick<Position, 'offset' | 'length'>
+  resume?: boolean
+}
+type Trail = {
+  past: Place[]
+  current?: Place
+  future: Place[]
+  selected?: string
+  trigger?: string
+}
 export type PluginPlace = {
   library?: string
   id?: string
@@ -36,7 +54,70 @@ const routes = [
 const paper = () => document.querySelector<HTMLElement>('.paper')
 const listing = () => document.querySelector<HTMLElement>('.listing')
 const pos = (trail: Trail) =>
-  trail.current && { ...trail.current, anchor: undefined, top: paper()?.scrollTop || 0 }
+  trail.current && {
+    ...trail.current,
+    anchor: undefined,
+    resume: true,
+    top: paper()?.scrollTop || 0,
+  }
+
+type ResultTarget = {
+  path?: string
+  top?: number
+  hit?: string
+  waiting?: { scope: Scope; library?: string }
+}
+
+// A focus refresh can temporarily remove the matching document. Finish the pending
+// return after merging its new page, unless the user has already taken another action.
+export function useResultFocus(
+  ref: RefObject<ResultTarget | undefined>,
+  pending: boolean,
+  scope: Scope,
+  library?: string,
+) {
+  useLayoutEffect(() => {
+    const intent = ref.current
+    if (!intent) return
+    const { path, top, hit, waiting } = intent
+    const clear = () => {
+      ref.current = undefined
+    }
+    if (
+      paper() ||
+      document.querySelector('dialog[open]') ||
+      (waiting && (scope !== waiting.scope || library !== waiting.library))
+    )
+      return clear()
+    const trigger =
+      hit &&
+      Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-hit]')).find(
+        (el) => el.dataset.hit === hit && el.getClientRects().length > 0,
+      )
+    if (hit && !trigger && pending) {
+      if (!waiting) {
+        intent.waiting = { scope, library }
+        if (top !== undefined) window.scrollTo(0, top)
+        document.getElementById('content')?.focus({ preventScroll: true })
+      }
+      const events = ['keydown', 'pointerdown', 'touchstart', 'wheel', 'focusin']
+      for (const type of events) window.addEventListener(type, clear, true)
+      return () => {
+        for (const type of events) window.removeEventListener(type, clear, true)
+      }
+    }
+    clear()
+    if (top !== undefined) window.scrollTo(0, top)
+    const entry =
+      trigger ||
+      Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-path]')).find(
+        (el) => el.dataset.path === path && el.getClientRects().length > 0,
+      )
+    const target = entry || document.querySelector<HTMLElement>('.catalog-heading h1, #content')
+    target?.focus({ preventScroll: true })
+    entry?.scrollIntoView({ block: 'nearest' })
+  })
+}
 
 function address(view: View) {
   if (view.plugin?.id !== undefined) return '#plugins/' + view.plugin.id
@@ -83,6 +164,7 @@ export function useNavigation(
     }
   })
   const search = useRef<HTMLInputElement>(null)
+  const [searchRequest, setSearchRequest] = useState(0)
   const { scope, trail, full, prior } = view
   const { page } = scope
   // Discard history from a different library before resolving any snapshot.
@@ -95,6 +177,13 @@ export function useNavigation(
   const active = current && byPath.get(current.path)
   const restore = useRef<Snapshot | undefined>(undefined)
   const origin = useRef(0)
+  // The verified body is handed to the reader in memory, never to pushState.
+  const preload = useRef<{ place: Place; data: PreparedHit } | undefined>(undefined)
+  const prepared =
+    preload.current && preload.current.place === current ? preload.current.data : undefined
+  useLayoutEffect(() => {
+    preload.current = undefined
+  }, [current])
 
   function snapshot(): Snapshot {
     return {
@@ -117,7 +206,14 @@ export function useNavigation(
     window.history[method]({ playbook: state }, '', address(state))
   }
   function navigate(next: Location, push = true) {
-    if (push && address(view) !== address(next)) {
+    const there = next.trail.current
+    if (
+      push &&
+      (address(view) !== address(next) ||
+        there?.file !== current?.file ||
+        there?.anchor !== current?.anchor ||
+        there?.position?.offset !== current?.position?.offset)
+    ) {
       const leaving = snapshot()
       if (leaving.plugin && next.plugin?.fromList) leaving.plugin.selected = next.plugin.id
       writeHistory({ ...leaving, prior, searchDepth: view.searchDepth })
@@ -175,17 +271,44 @@ export function useNavigation(
       notify('浏览器暂时无法保存视图偏好')
     }
   }
+  const returnToManager = useRef<Snapshot | undefined>(undefined)
+  useLayoutEffect(() => {
+    const previous = returnToManager.current
+    if (!previous) return
+    returnToManager.current = undefined
+    window.scrollTo(0, previous.top)
+    listing()?.scrollTo(0, previous.scroll)
+    if (paper()) return
+    const visible = (el: HTMLElement) => el.getClientRects().length > 0
+    const target =
+      Array.from(document.querySelectorAll<HTMLElement>('.scene-manage')).find(visible) ||
+      document.querySelector<HTMLElement>('.toggle-index')
+    target?.focus({ preventScroll: true })
+  }, [view])
+  function beginAssociation() {
+    const previous = snapshot()
+    if (current) navigate({ ...view, trail: blank, full: false }, false)
+    return () => {
+      returnToManager.current = previous
+      chooseGrid(previous.grid)
+      const { scope, trail, full } = previous
+      navigate({ scope, trail, full, prior }, false)
+    }
+  }
   function beginSearch(keep = false) {
     if (page !== 'search') {
       const next = keep ? { ...scope, page: 'search' } : initial('search')
       navigate({ scope: next, trail: blank, full: false, prior: snapshot() })
       window.scrollTo(0, 0)
     } else if (current) setView({ ...view, trail: blank, full: false })
-    requestAnimationFrame(() => {
-      search.current?.focus()
-      search.current?.select()
-    })
+    setSearchRequest((request) => request + 1)
   }
+  // Focus on commit. Waiting for a frame can undo the next Tab or click.
+  useLayoutEffect(() => {
+    if (!searchRequest) return
+    search.current?.focus()
+    search.current?.select()
+  }, [searchRequest])
   function exit() {
     if (!prior) return go('home')
     if (prior.plugin && view.searchDepth) return window.history.go(-view.searchDepth)
@@ -202,14 +325,53 @@ export function useNavigation(
       current: { path: n.path, anchor, top: 0 },
       future: [],
       selected: linked ? trail.selected : n.path,
+      trigger: linked ? trail.trigger : undefined,
     }
     navigate(
       plugin ? { scope: initial('all'), trail: next, full: false } : { ...view, trail: next },
     )
     if (!current) window.scrollTo(0, 0)
   }
+  function openHit(n: Note, data: PreparedHit, { offset, length }: Position, trigger: string) {
+    if (data.tree.path !== n.path || data.tree.revision !== n.revision) return
+    const { path, revision, packageVersion } = data.tree
+    const place: Place = {
+      path,
+      revision,
+      packageVersion,
+      file: data.file.file,
+      documentVersion: data.documentVersion,
+      position: { offset, length },
+      top: 0,
+    }
+    preload.current = { place, data }
+    if (!current) origin.current = window.scrollY
+    const here = pos(trail)
+    navigate({
+      ...view,
+      trail: {
+        past: here ? [...trail.past, here] : [],
+        current: place,
+        future: [],
+        selected: n.path,
+        trigger,
+      },
+    })
+    remember(path)
+    if (!current) window.scrollTo(0, 0)
+  }
+  function openFile(personal: Personal, file: string | undefined, anchor?: string) {
+    const here = pos(trail)
+    if (!here || here.path !== personal.path) return
+    const next: Place = { ...personal, file, anchor, top: 0 }
+    navigate({
+      ...view,
+      trail: { ...trail, past: [...trail.past, here], current: next, future: [] },
+    })
+  }
   function follow(href: string) {
-    const path = current && destination(current.path, href)
+    const from = current?.file ? current.path.slice(0, -8) + current.file : current?.path
+    const path = from && destination(from, href)
     const target = path && byPath.get(path)
     let anchor
     try {
@@ -239,17 +401,10 @@ export function useNavigation(
       false,
     )
   }
+  const returning = useRef<ResultTarget | undefined>(undefined)
   function closeReader() {
     navigate({ ...view, trail: blank, full: false }, false)
-    requestAnimationFrame(() => {
-      window.scrollTo(0, origin.current)
-      const entry = Array.from(
-        document.querySelectorAll<HTMLButtonElement>('button[data-path]'),
-      ).find((el) => el.dataset.path === trail.selected)
-      const target = entry || document.querySelector<HTMLElement>('.catalog-heading h1, #content')
-      target?.focus({ preventScroll: true })
-      entry?.scrollIntoView({ block: 'nearest' })
-    })
+    returning.current = { path: trail.selected, top: origin.current, hit: trail.trigger }
   }
   function expand() {
     setView({ ...view, full: !full })
@@ -258,12 +413,17 @@ export function useNavigation(
     const pop = () => {
       const next = start()
       const saved = window.history.state?.playbook
-      if (typeof saved?.scroll === 'number') restore.current = saved
+      if (typeof saved?.scroll === 'number') {
+        restore.current = saved
+        setGrid(saved.grid)
+      }
+      if (trail.current && !next.trail.current && next.scope.page === page)
+        returning.current = { path: trail.selected, top: saved?.top, hit: trail.trigger }
       setView(next)
     }
     window.addEventListener('popstate', pop)
     return () => window.removeEventListener('popstate', pop)
-  }, [])
+  }, [page, trail])
   useLayoutEffect(() => {
     if (!ready) return
     if (view.plugin && view.plugin.library !== library) {
@@ -282,14 +442,12 @@ export function useNavigation(
     }
     const el = paper()
     if (!current || !el) return
-    const i = active?.info.headings.findIndex((h) => h.anchor === current.anchor) ?? -1
-    el.focus({ preventScroll: true })
-    el.scrollTop = current.top
-    if (i === 0 && active?.info.headings[i]?.level === 1) el.scrollTop = 0
-    else if (i >= 0)
-      el.querySelectorAll('.markdown > :is(h1,h2,h3,h4,h5,h6)')[i]?.scrollIntoView({
-        block: 'start',
-      })
+    // Focus once when entering a location. A late file may arrive after the
+    // user moved to the list or another control outside the reader.
+    const focused = document.activeElement
+    if (!current.file || previous || focused === document.body || focused?.closest('.reading'))
+      el.focus({ preventScroll: true })
+    if (!current.file) restorePaper(current, active?.info.headings || [])
   }, [current, page, ready])
   return {
     scope,
@@ -300,6 +458,7 @@ export function useNavigation(
     trail,
     full,
     current,
+    returning,
     active,
     search,
     grid,
@@ -307,11 +466,27 @@ export function useNavigation(
     go,
     update,
     beginSearch,
+    beginAssociation,
     exit,
     open,
+    openFile,
+    prepared,
+    openHit,
     follow,
     travel,
     closeReader,
     expand,
   }
+}
+
+export function restorePaper(current: Place, headings: Note['info']['headings']) {
+  const el = paper()
+  if (!el) return
+  const index = headings.findIndex((h) => h.anchor === current.anchor)
+  el.scrollTop = current.top
+  if (index === 0 && headings[index].level === 1 && !current.file) el.scrollTop = 0
+  else if (index >= 0)
+    el.querySelectorAll('.markdown > :is(h1,h2,h3,h4,h5,h6)')[index]?.scrollIntoView({
+      block: 'start',
+    })
 }

@@ -1,7 +1,7 @@
 import { type ReactNode, type Ref } from 'react'
 import { type Fields as Metadata, setFields, setState } from '../shared/markdown.mjs'
 import { type Kind } from './model'
-import { sceneIcons } from '../ui/common'
+import { useScenes } from './Scenes'
 import { isMaterial, materialSection, textBlock } from '../shared/materials.mjs'
 
 export type FormValues = {
@@ -73,6 +73,7 @@ export function AssetFields({
   scenes: string[]
   snippetInput?: Ref<HTMLTextAreaElement>
 }) {
+  const { names: sceneNames } = useScenes()
   const prompt = kind === 'prompts'
   const material = isMaterial(kind)
   const rule = kind === 'rules'
@@ -102,17 +103,17 @@ export function AssetFields({
         />
       </label>
       <div className="topic-pick" role="group" aria-label="常用场景">
-        {Object.keys(sceneIcons).map((name) => (
+        {sceneNames.map((name) => (
           <button
             key={name}
             type="button"
-            aria-pressed={scenes.includes(name)}
+            aria-pressed={scenes.some((x) => x.toLowerCase() === name.toLowerCase())}
             onClick={() =>
               change({
                 metadata: {
                   ...form.metadata,
-                  scenes: scenes.includes(name)
-                    ? scenes.filter((x) => x !== name)
+                  scenes: scenes.some((x) => x.toLowerCase() === name.toLowerCase())
+                    ? scenes.filter((x) => x.toLowerCase() !== name.toLowerCase())
                     : [...scenes, name],
                 },
               })

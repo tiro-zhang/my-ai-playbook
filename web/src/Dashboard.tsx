@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { DocumentMatches, type SearchState } from './DocumentSearch'
 import {
   ArrowUpRight,
   ArrowRight,
@@ -15,6 +16,7 @@ import { IconButton, when } from '../ui/common'
 import { canFill, type Progress } from './Reuse'
 import { Capture, type CaptureState } from './Capture'
 import type { Management } from './model'
+import { sceneKey } from '../shared/scenes.mjs'
 import { isMaterial, groupOf } from '../shared/materials.mjs'
 
 const tone = {
@@ -56,8 +58,14 @@ export function Templates({ create }: { create: (k: Kind) => void }) {
   )
 }
 export interface Actions {
+  search?: SearchState
   manage: (action: Management) => void
-  batch?: { selected: Set<string>; toggle: (path: string) => void }
+  batch?: {
+    selected: Set<string>
+    toggle: (path: string) => void
+    changed: Set<string>
+    scene?: string
+  }
   open: (n: Note) => void
   star: (n: Note) => void
   copy: (n: Note) => void
@@ -74,14 +82,20 @@ type ItemProps = { n: Note; actions: Actions }
 function Pick({ n, actions }: ItemProps) {
   const batch = actions.batch
   if (!batch || kind(n) === 'inbox') return null
+  const associated =
+    batch.scene && n.info.scenes.some((s) => sceneKey(s) === sceneKey(batch.scene!))
   return (
     <label className="asset-pick">
       <input
         type="checkbox"
         aria-label={'选择「' + n.info.title + '」'}
+        aria-description={n.path}
+        disabled={batch.changed.has(n.path)}
         checked={batch.selected.has(n.path)}
         onChange={() => batch.toggle(n.path)}
       />
+      {associated && <small>已关联</small>}
+      {batch.changed.has(n.path) && <small>需核对</small>}
     </label>
   )
 }
@@ -127,6 +141,8 @@ function Card({
       ) : (
         <p>{n.info.description || n.info.summary || n.path}</p>
       )}
+      {k === 'skills' && <small className="card-entry-path">{n.path}</small>}
+      <DocumentMatches note={n} words={words} search={actions.search} />
       <div className="card-actions">
         {showStatus ? (
           <span className="badge" data-status={status}>
@@ -206,6 +222,7 @@ export function Entries({
         const time = (viewed && actions.visits.get(n.path)) || n.updated
         const meta = [
           types[k].name,
+          ...(k === 'skills' ? [n.path] : []),
           ...(isMaterial(k) ? [groupOf(n.path)] : []),
           ...n.info.tools,
           ...n.info.scenes,
@@ -279,6 +296,7 @@ export function Entries({
             >
               <Copy />
             </IconButton>
+            <DocumentMatches note={n} words={words} search={actions.search} />
           </article>
         )
       })}

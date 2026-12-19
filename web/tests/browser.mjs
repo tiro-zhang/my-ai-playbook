@@ -7,7 +7,8 @@ const root = fs.mkdtempSync(join(tmpdir(), 'playbook-preview-'))
 fs.cpSync(new URL('../../templates', import.meta.url), join(root, 'templates'), { recursive: true })
 for (const dir of ['prompts/学习研究', 'sop/软件研发', 'tools/Codex'])
   fs.mkdirSync(join(root, dir), { recursive: true })
-const server = app(root)
+const home = fs.mkdtempSync(join(root, '.test-home-'))
+const server = app(root, { home })
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const shots = fs.mkdtempSync(join(tmpdir(), 'playbook-shots-'))

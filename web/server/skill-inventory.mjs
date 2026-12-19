@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { join, resolve } from 'node:path'
 import { check, stat } from './files.mjs'
 import { exact, message } from './operations.mjs'
-import { compare, pack } from './skill-packages.mjs'
+import { compare, pack, personalName, verifyPersonal } from './skill-packages.mjs'
 import { summary } from './trees.mjs'
 
 import { workDir } from './skill-tools.mjs'
@@ -32,7 +32,7 @@ export function linkTarget(dir, name) {
 }
 
 export function inventory(registry, db, observed, input) {
-  exact(input, ['direction', 'sources', 'target', 'inventory', 'revision'])
+  exact(input, ['direction', 'sources', 'target', 'inventory', 'revision', 'personal'])
   const rows = registry.rows(input.revision)
   const { direction = 'import', sources, target } = input
   const incoming = direction === 'import'
@@ -48,6 +48,11 @@ export function inventory(registry, db, observed, input) {
   if (incoming) for (const id of origins) registry.lookup(rows, id)
   else if (!input.inventory || target !== undefined) registry.lookup(rows, to, true)
   const roots = (id) => registry.root(rows, id)
+  const only = input.personal !== undefined ? personalName(input.personal) : undefined
+  if (only) {
+    check(incoming && input.inventory === true && sources?.length, '请选择要核对的工具')
+    verifyPersonal(input.personal, pack(roots('library'), only), db)
+  }
   const items = [],
     errors = [],
     pending = [],
@@ -81,20 +86,38 @@ export function inventory(registry, db, observed, input) {
   }
   for (const [dir, { ids, nodes }] of groups) {
     const root = ids[0]
-    if (root !== to) for (const id of ids) observed.delete(id)
+    // A link-only scan is inconclusive. Keep confirmed readers of an unchanged
+    // link, including readers of other packages outside this check's scope.
+    if (root !== to) {
+      const linkedNames = new Set(nodes.filter((n) => n.isSymbolicLink()).map((n) => n.name))
+      for (const id of ids) {
+        const prior = observed.get(id)
+        if (!prior) continue
+        for (const name of prior.keys()) {
+          if ((!only || name === only) && !linkedNames.has(name)) prior.delete(name)
+        }
+      }
+    }
     for (const node of nodes) {
       const name = node.name
+      if (only && name !== only) continue
       if (workDir.test(name) && node.isDirectory()) pending.push({ root, path: name })
       if (name.startsWith('.')) continue
       if (origins.includes(root) && ids.includes('dsh') && node.isFile() && name.endsWith('.md'))
         items.push(blocked(root, name, to, '暂不支持 DSH 单文件格式'))
       if (node.isSymbolicLink() && origins.includes(root)) {
-        links.push({ root, dir, name })
+        links.push({ ids, dir, name })
         continue
       }
-      if (!node.isDirectory()) continue
+      if (!node.isDirectory()) {
+        if (only && origins.includes(root)) items.push(blocked(root, name, to, '同名位置不是目录'))
+        continue
+      }
       try {
-        if (!stat(join(dir, name, 'SKILL.md'))) continue
+        if (!stat(join(dir, name, 'SKILL.md'))) {
+          if (only && origins.includes(root)) items.push(blocked(root, name, to, '缺少 SKILL.md'))
+          continue
+        }
         if (root === 'library' && input.inventory) {
           const source = pack(dir, name, false, listings)
           library.push(name)
@@ -114,7 +137,8 @@ export function inventory(registry, db, observed, input) {
           }
         }
         if (!origins.includes(root)) continue
-        const { view } = compare(roots, db, { root, name, to }, listings)
+        const { view, target } = compare(roots, db, { root, name, to }, listings)
+        if (only) verifyPersonal(input.personal, target, db)
         view.aliases = ids.slice(1)
         items.push(view)
         known.set(join(dir, name), view)
@@ -123,18 +147,24 @@ export function inventory(registry, db, observed, input) {
       }
     }
   }
-  for (const { root, dir, name } of links) {
+  for (const { ids, dir, name } of links) {
+    let dest
     try {
-      const dest = linkTarget(dir, name)
-      const item = known.get(dest)
-      if (item && item.name === name && item.root !== 'library') {
-        item.aliases.push(root)
-        if (!observed.has(root)) observed.set(root, new Map())
-        observed.get(root).set(name, dest)
-        continue
-      }
+      dest = linkTarget(dir, name)
     } catch {}
-    items.push(blocked(root, name, to, '目录为链接，未核对到已选的同名原件'))
+    const item = known.get(dest)
+    for (const id of ids) {
+      if (item && item.name === name && item.root !== 'library') {
+        item.aliases.push(id)
+        if (!observed.has(id)) observed.set(id, new Map())
+        observed.get(id).set(name, dest)
+      } else {
+        const prior = observed.get(id)
+        if (dest && prior?.get(name) !== dest) prior?.delete(name)
+        items.push(blocked(id, name, to, '目录为链接，未核对到已选的同名原件'))
+      }
+    }
   }
+  if (only) verifyPersonal(input.personal, pack(roots('library'), only), db)
   return { items, errors, pending, library, scannedAt: Date.now() }
 }

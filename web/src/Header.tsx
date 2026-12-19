@@ -1,11 +1,10 @@
-import { type RefObject } from 'react'
+import { useState, type RefObject } from 'react'
 import {
   ArrowRight,
   ChevronDown,
   Home,
   Inbox,
   Keyboard,
-  LayoutGrid,
   LibraryBig,
   NotebookPen,
   Plus,
@@ -15,7 +14,8 @@ import {
   X,
 } from 'lucide-react'
 import { Mark, Books, Plane, Underline } from '../ui/Illustrations'
-import { IconButton, sceneIcons } from '../ui/common'
+import { IconButton } from '../ui/common'
+import { Scenes } from './Scenes'
 import { kinds } from './model'
 import { type Scope } from './Lookup'
 
@@ -132,6 +132,7 @@ function firstResult() {
 }
 export function SearchBox({ scope, update, input, exit, submit, big = false }: FindProps) {
   const { page, query } = scope
+  const [composing, setComposing] = useState<string>()
   const global = page === 'home' || page === 'search'
   const label = global ? '搜索全部内容' : '当前列表内搜索'
   const hint =
@@ -140,7 +141,7 @@ export function SearchBox({ scope, update, input, exit, submit, big = false }: F
       : page === 'favorites'
         ? '搜索收藏的资产'
         : global
-          ? '搜索提示词、SOP、Skill 或实践经验'
+          ? '搜索资产及个人 Skill 包内文档'
           : '在当前列表内搜索…'
   return (
     <form
@@ -158,8 +159,17 @@ export function SearchBox({ scope, update, input, exit, submit, big = false }: F
         aria-label={label}
         autoComplete="off"
         placeholder={hint}
-        value={query}
-        onChange={(e) => update({ ...scope, query: e.target.value })}
+        value={composing ?? query}
+        onCompositionStart={(e) => setComposing(e.currentTarget.value)}
+        onCompositionEnd={(e) => {
+          setComposing(undefined)
+          update({ ...scope, query: e.currentTarget.value })
+        }}
+        onChange={(e) => {
+          if (composing !== undefined || (e.nativeEvent as InputEvent).isComposing)
+            setComposing(e.target.value)
+          else update({ ...scope, query: e.target.value })
+        }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return
           if (e.key === 'ArrowDown') {
@@ -200,29 +210,6 @@ export function SearchBox({ scope, update, input, exit, submit, big = false }: F
   )
 }
 
-export function Scenes({ scope, update, side = false }: FindProps & { side?: boolean }) {
-  const selected = scope.filters.scenes || []
-  return (
-    <div className={side ? 'scene-list' : 'scene-rail'} role="group" aria-label="按场景查看">
-      {['', ...Object.keys(sceneIcons)].map((scene) => {
-        if (side && !scene) return null
-        const Icon = scene ? sceneIcons[scene as keyof typeof sceneIcons] : LayoutGrid
-        const on = scene ? selected.includes(scene) : !selected.length
-        const scenes = !scene ? [] : on ? selected.filter((x) => x !== scene) : [...selected, scene]
-        return (
-          <button
-            key={scene}
-            aria-pressed={on}
-            onClick={() => update({ ...scope, filters: { ...scope.filters, scenes } })}
-          >
-            <Icon />
-            {scene || '全部场景'}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 export function Hero(props: FindProps) {
   return (
     <div className="hero">

@@ -10,7 +10,8 @@ import {
   unique,
 } from '../shared/markdown.mjs'
 import { AssetFields, composeAsset, emptyForm, stepLines, type FormValues } from './AssetFields'
-import { sceneIcons } from '../ui/common'
+import { useScenes } from './Scenes'
+import { facetValue, parseValues } from '../shared/scenes.mjs'
 import { Dialog, Preview } from './Reader'
 import { useDraft, stage, type Fields, type Stored } from './useDraft'
 import { editFields, groups, isMaterial, nameIssue, templates } from '../shared/materials.mjs'
@@ -115,16 +116,16 @@ function MultiValue({
         disabled={disabled}
         list={'options-' + label}
         placeholder="多个用逗号分隔"
-        value={input ?? values.join('，')}
+        value={input ?? values.map(facetValue).join('，')}
         onChange={(e) => {
           set(e.target.value)
-          change(e.target.value.split(/[，,、]/))
+          change(parseValues(e.target.value))
         }}
         onBlur={() => set(undefined)}
       />
       <datalist id={'options-' + label}>
         {options.map((x) => (
-          <option key={x} value={x} />
+          <option key={x} value={facetValue(x)} />
         ))}
       </datalist>
     </label>
@@ -132,6 +133,7 @@ function MultiValue({
 }
 export function Editor(props: Props) {
   const { category: k, stored, data, close, saved, copy, refresh, offline } = props
+  const { names: sceneNames } = useScenes()
   const [initial] = useState(() => setup(data, props))
   const {
     fields: f,
@@ -366,10 +368,9 @@ export function Editor(props: Props) {
                     key={key}
                     label={labels[key]}
                     values={info[key]}
-                    options={unique([
-                      ...(key === 'scenes' ? Object.keys(sceneIcons) : []),
-                      ...data.notes.flatMap((n) => n.info[key]),
-                    ])}
+                    options={
+                      key === 'scenes' ? sceneNames : unique(data.notes.flatMap((n) => n.info[key]))
+                    }
                     disabled={!!info.warning}
                     change={(v) =>
                       f.form

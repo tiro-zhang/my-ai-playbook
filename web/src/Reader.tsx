@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import gfm from 'remark-gfm'
 import {
@@ -14,9 +14,13 @@ import {
   ListTree,
   FolderInput,
   ArrowUpRight,
-  FolderTree,
+  MoreHorizontal,
   Trash2,
 } from 'lucide-react'
+import { usePackage, PackageBar, PackagePanel, type PackageNavigation } from './PersonalSkill'
+import { LocatedSource, markPosition } from './DocumentPosition'
+import { bytes } from './FileReview'
+import { ActionMenu } from './ActionMenu'
 import { copyLabel, types, kind, kinds, labels, type Note, type Kind } from './model'
 import { type Actions } from './Dashboard'
 import { visibleBody, facets, destination } from '../shared/markdown.mjs'
@@ -37,7 +41,7 @@ export function Dialog({
   busy?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!
     const current = document.activeElement
     const heading = el.querySelector('h2')
@@ -80,53 +84,66 @@ export function Preview({
   follow,
   draft,
   isolated = false,
+  position,
 }: {
+  position?: PackageNavigation['place']['position']
   isolated?: boolean
   path: string
   content: string
   follow?: (href: string) => void
   draft?: string
 }) {
-  return (
-    <div className="markdown">
-      <Markdown
-        remarkPlugins={[gfm]}
-        skipHtml
-        components={{
-          a: ({ href, children }) =>
-            !isolated && href && /^https?:\/\//.test(href) ? (
-              <a href={href} rel="noreferrer" target="_blank">
-                {children}
-              </a>
-            ) : follow ? (
-              <button className="link" onClick={() => follow(href || '')}>
-                {children}
-              </button>
-            ) : (
-              <span>{children}</span>
+  // Keep links and their focus when the surrounding UI refreshes. The callback
+  // still needs the latest reader position, filters and manifest.
+  const onLink = useRef(follow)
+  useLayoutEffect(() => {
+    onLink.current = follow
+  }, [follow])
+  const interactive = !!follow
+  return useMemo(
+    () => (
+      <div className="markdown">
+        <Markdown
+          remarkPlugins={[gfm]}
+          rehypePlugins={position && position.offset >= 0 ? [markPosition(content, position)] : []}
+          skipHtml
+          components={{
+            a: ({ href, children }) =>
+              !isolated && href && /^https?:\/\//.test(href) ? (
+                <a href={href} rel="noreferrer" target="_blank">
+                  {children}
+                </a>
+              ) : interactive ? (
+                <button className="link" onClick={() => onLink.current?.(href || '')}>
+                  {children}
+                </button>
+              ) : (
+                <span>{children}</span>
+              ),
+            img: ({ src, alt }) => {
+              if (isolated) return <span>{alt || '图片未加载'}</span>
+              const url = String(src)
+              const dest = destination(path, url)
+              if (draft && /^draft-image\/[a-f0-9-]{36}\.(png|webp|jpeg)$/.test(url))
+                return <img src={'/api/drafts/' + draft + '/images/' + url.slice(12)} alt={alt} />
+              return dest.startsWith('assets/') ? (
+                <img src={'/api/image?path=' + encodeURIComponent(dest)} alt={alt} />
+              ) : (
+                <span>{alt || '图片不可用'}</span>
+              )
+            },
+            table: ({ children }) => (
+              <div className="scrollTable">
+                <table>{children}</table>
+              </div>
             ),
-          img: ({ src, alt }) => {
-            if (isolated) return <span>{alt || '图片未加载'}</span>
-            const url = String(src)
-            const dest = destination(path, url)
-            if (draft && /^draft-image\/[a-f0-9-]{36}\.(png|webp|jpeg)$/.test(url))
-              return <img src={'/api/drafts/' + draft + '/images/' + url.slice(12)} alt={alt} />
-            return dest.startsWith('assets/') ? (
-              <img src={'/api/image?path=' + encodeURIComponent(dest)} alt={alt} />
-            ) : (
-              <span>{alt || '图片不可用'}</span>
-            )
-          },
-          table: ({ children }) => (
-            <div className="scrollTable">
-              <table>{children}</table>
-            </div>
-          ),
-        }}
-      >
-        {visibleBody(content)}
-      </Markdown>
-    </div>
+          }}
+        >
+          {visibleBody(content)}
+        </Markdown>
+      </div>
+    ),
+    [path, content, draft, interactive, isolated, position],
   )
 }
 
@@ -141,7 +158,8 @@ const priorities: Record<Kind, RegExp> = {
   principles: /判断|经历|不适用|检验|反例|适用|依据/,
   inbox: /$^/,
 }
-type Props = {
+type Props = PackageNavigation & {
+  retrySearch?: () => void
   note?: Note
   notes: Note[]
   actions: Actions
@@ -165,7 +183,13 @@ export function Reader({
   edit,
   organize,
   codex,
-  follow,
+  follow: followNote,
+  place,
+  prepared,
+  retrySearch,
+  openFile,
+  notify,
+  refresh,
   full,
   expand,
   back,
@@ -173,10 +197,26 @@ export function Reader({
   copy,
   outside,
 }: Props) {
+  const pack = usePackage(n, { place, openFile, notify, refresh, prepared }, followNote)
+  const follow = pack.link
+  const attachment = pack.file
   const [raw, setRaw] = useState(false)
+  useLayoutEffect(() => {
+    setRaw(false)
+    setToc(false)
+  }, [place])
+  const positioned = useRef<typeof attachment>(undefined)
+  useLayoutEffect(() => {
+    if (!attachment || !place.position || place.position.offset < 0 || place.resume) return
+    const target = document.querySelector<HTMLElement>('.paper .attachment .located')
+    if (target) target.scrollIntoView({ block: 'center', inline: 'nearest' })
+    else if (!raw && positioned.current !== attachment) setRaw(true)
+    positioned.current = attachment
+  }, [attachment, place, raw])
   const [toc, setToc] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const k = n && kind(n)
+  const headings = place.file ? attachment?.headings || [] : n?.info.headings || []
   const active = n && actions.favorites.includes(n.path)
   const focus =
     n && k ? n.info.headings.filter((h) => h.level > 1 && priorities[k].test(h.label)) : []
@@ -212,151 +252,206 @@ export function Reader({
             >
               <Star className={active ? 'star' : ''} />
             </button>
-            <button className="secondary" onClick={edit}>
-              <Pencil />
-              编辑
-            </button>
-            <button className="primary" onClick={() => actions.copy(n)}>
-              <Copy />
-              {copyLabel(n)}
-            </button>
+            {!place.file && (
+              <button className="secondary" onClick={edit}>
+                <Pencil />
+                编辑
+              </button>
+            )}
+            {place.file ? (
+              attachment?.text !== undefined && (
+                <button className="primary" onClick={() => copy(attachment.text!)}>
+                  <Copy />
+                  复制当前文件
+                </button>
+              )
+            ) : (
+              <button className="primary" onClick={() => actions.copy(n)}>
+                <Copy />
+                {copyLabel(n)}
+              </button>
+            )}
           </>
         )}
       </div>
+      {k === 'skills' && <PackageBar reader={pack} place={place} actions={actions} back={back} />}
       <div className="paper" tabIndex={-1}>
         {!n || !k ? (
           <div role="alert">
             文件已移走或不可用。
-            <button className="link" onClick={close}>
-              返回列表
+            <button className="link" onClick={retrySearch || close}>
+              {retrySearch ? '返回并重新检索' : '返回列表'}
             </button>
           </div>
         ) : (
           <>
             {outside && <p className="notice">此条目不在当前结果中，返回列表可查看原筛选结果。</p>}
-            <div className="bar">
-              <Badge k={k} />
-              <small>更新于{when(n.updated)}</small>
-              <span className="badge" data-status={classify(n, actions.organized)}>
-                {classify(n, actions.organized)}
-              </span>
-              <div className="pair">
-                <button className={raw ? '' : 'on'} onClick={() => setRaw(false)}>
-                  正文
-                </button>
-                <button className={raw ? 'on' : ''} onClick={() => setRaw(true)}>
-                  源码
-                </button>
-              </div>
-            </div>
-            <h1 className="document-title">{n.info.title}</h1>
-            <small className="location">{n.path}</small>
-            {isMaterial(k) && (
-              <p className="asset-scope">
-                {groupOf(n.path)} ·{' '}
-                {k === 'rules' ? '库内副本，不会自动启用' : '使用前请核对资料时效和个人信息'}
-                {!n.reuse?.snippet && '。无法自动确定复用正文，请先核对全文或编辑复用区。'}
-              </p>
-            )}
-            <div className="chips">
-              {facets.flatMap((f) =>
-                n.info[f].map((x) => (
-                  <button key={f + x} onClick={() => actions.filter(f, x)}>
-                    {labels[f]} · {x}
-                  </button>
-                )),
-              )}
-            </div>
-            {n.info.warning && <p role="alert">{n.info.warning}</p>}
-            <div className="choices">
-              {k === 'inbox' && (
-                <button onClick={() => setChoosing(!choosing)}>
-                  <FolderInput />
-                  整理为…
-                </button>
-              )}
-              <button onClick={codex}>
-                交给 Codex 整理
-                <ArrowUpRight />
-              </button>
-              {n.info.prompt !== undefined && (
-                <button onClick={() => copy(n.content)}>复制完整源码</button>
-              )}
-              {isMaterial(k) && (
-                <button onClick={() => actions.manage({ mode: 'compose', note: n, full: true })}>
-                  复制完整源码
-                </button>
-              )}
-              {k === 'skills' && (
-                <button onClick={() => actions.manage({ mode: 'files', note: n })}>
-                  <FolderTree />
-                  查看完整目录
-                </button>
-              )}
-              {k !== 'inbox' && (
-                <button
-                  className="remove-note"
-                  onClick={() => actions.manage({ mode: 'delete', paths: [n.path] })}
-                >
-                  <Trash2 />
-                  删除此资产
-                </button>
-              )}
-            </div>
-            {choosing && (
-              <div className="choices">
-                {kinds.map((c) => (
-                  <button key={c} onClick={() => organize(c)}>
-                    {types[c].name}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!!related.length && (
-              <div className="linked-notes">
-                <b>{k === 'inbox' ? '整理成果' : '来源'}</b>
-                {related.map((path) => {
-                  const target = notes.find((x) => x.path === path)
-                  return target ? (
-                    <button className="link" key={path} onClick={() => actions.open(target)}>
-                      {target.info.title}
-                    </button>
-                  ) : (
-                    <span key={path} role="alert">
-                      链接失效，请修复 {path}
-                    </span>
-                  )
-                })}
-              </div>
-            )}
-            {raw ? (
-              <pre className="raw">{n.content}</pre>
+            {place.file ? (
+              <>
+                <div className="bar">
+                  <Badge k={k} />
+                  <small>只读附件</small>
+                  {attachment && <small>{bytes(attachment.size)}</small>}
+                  {attachment?.markdown && (
+                    <div className="pair">
+                      <button className={raw ? '' : 'on'} onClick={() => setRaw(false)}>
+                        正文
+                      </button>
+                      <button className={raw ? 'on' : ''} onClick={() => setRaw(true)}>
+                        源码
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <h1 className="document-title">{place.file.split('/').at(-1)}</h1>
+                <small className="location">{place.path.slice(0, -8) + place.file}</small>
+                <PackagePanel reader={pack} place={place} note={n} retrySearch={retrySearch} />
+                {attachment && (
+                  <div className="attachment">
+                    {attachment.reason ? (
+                      <p className="notice">{attachment.reason}</p>
+                    ) : attachment.markdown && !raw ? (
+                      <Preview
+                        isolated
+                        position={place.position}
+                        content={attachment.text!}
+                        path={place.path.slice(0, -8) + place.file}
+                        follow={follow}
+                      />
+                    ) : (
+                      <pre tabIndex={0} className="raw">
+                        <LocatedSource text={attachment.text!} position={place.position} />
+                      </pre>
+                    )}
+                  </div>
+                )}
+              </>
             ) : (
               <>
-                {k === 'skills' && (
-                  <p className="notice">
-                    <b>{n.path.split('/')[1]}</b>　{n.info.description}
+                <div className="bar">
+                  <Badge k={k} />
+                  <small>更新于{when(n.updated)}</small>
+                  <span className="badge" data-status={classify(n, actions.organized)}>
+                    {classify(n, actions.organized)}
+                  </span>
+                  <div className="pair">
+                    <button className={raw ? '' : 'on'} onClick={() => setRaw(false)}>
+                      正文
+                    </button>
+                    <button className={raw ? 'on' : ''} onClick={() => setRaw(true)}>
+                      源码
+                    </button>
+                  </div>
+                </div>
+                <h1 className="document-title">{n.info.title}</h1>
+                <small className="location">{n.path}</small>
+                {isMaterial(k) && (
+                  <p className="asset-scope">
+                    {groupOf(n.path)} ·{' '}
+                    {k === 'rules' ? '库内副本，不会自动启用' : '使用前请核对资料时效和个人信息'}
+                    {!n.reuse?.snippet && '。无法自动确定复用正文，请先核对全文或编辑复用区。'}
                   </p>
                 )}
-                {!!focus.length && (
-                  <div className="jumps">
-                    {focus.map((h) => (
-                      <button
-                        key={h.anchor}
-                        onClick={() => follow('#' + encodeURIComponent(h.anchor))}
-                      >
-                        {h.label}
+                <div className="chips">
+                  {facets.flatMap((f) =>
+                    n.info[f].map((x) => (
+                      <button key={f + x} onClick={() => actions.filter(f, x)}>
+                        {labels[f]} · {x}
+                      </button>
+                    )),
+                  )}
+                </div>
+                {n.info.warning && <p role="alert">{n.info.warning}</p>}
+                <div className="choices">
+                  {k === 'inbox' && (
+                    <button onClick={() => setChoosing(!choosing)}>
+                      <FolderInput />
+                      整理为…
+                    </button>
+                  )}
+                  <button onClick={codex}>
+                    交给 Codex 整理
+                    <ArrowUpRight />
+                  </button>
+                  {n.info.prompt !== undefined && (
+                    <button onClick={() => copy(n.content)}>复制完整源码</button>
+                  )}
+                  {isMaterial(k) && (
+                    <button
+                      onClick={() => actions.manage({ mode: 'compose', note: n, full: true })}
+                    >
+                      复制完整源码
+                    </button>
+                  )}
+                  {k !== 'inbox' && (
+                    <ActionMenu
+                      label="更多操作"
+                      icon={MoreHorizontal}
+                      align="left"
+                      choices={[
+                        {
+                          label: '删除此资产',
+                          Icon: Trash2,
+                          run: () => actions.manage({ mode: 'delete', paths: [n.path] }),
+                        },
+                      ]}
+                    />
+                  )}
+                </div>
+                {choosing && (
+                  <div className="choices">
+                    {kinds.map((c) => (
+                      <button key={c} onClick={() => organize(c)}>
+                        {types[c].name}
                       </button>
                     ))}
                   </div>
                 )}
-                <RunSteps note={n} progress={actions.progress} />
-                {!isMaterial(k) && <Reusable note={n} fill={() => actions.fill(n)} copy={copy} />}
-                {n.reuse?.steps.length || (!isMaterial(k) && snippet(n)) ? (
-                  <div className="original-label">文档原文</div>
-                ) : null}
-                <Preview {...n} follow={follow} />
-                <Related notes={notes} selected={n} open={actions.open} />
+                {!!related.length && (
+                  <div className="linked-notes">
+                    <b>{k === 'inbox' ? '整理成果' : '来源'}</b>
+                    {related.map((path) => {
+                      const target = notes.find((x) => x.path === path)
+                      return target ? (
+                        <button className="link" key={path} onClick={() => actions.open(target)}>
+                          {target.info.title}
+                        </button>
+                      ) : (
+                        <span key={path} role="alert">
+                          链接失效，请修复 {path}
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
+                {k === 'skills' && <PackagePanel reader={pack} place={place} note={n} />}
+                {raw ? (
+                  <pre className="raw">{n.content}</pre>
+                ) : (
+                  <>
+                    {!!focus.length && (
+                      <div className="jumps">
+                        {focus.map((h) => (
+                          <button
+                            key={h.anchor}
+                            onClick={() => follow('#' + encodeURIComponent(h.anchor))}
+                          >
+                            {h.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <RunSteps note={n} progress={actions.progress} />
+                    {!isMaterial(k) && (
+                      <Reusable note={n} fill={() => actions.fill(n)} copy={copy} />
+                    )}
+                    {n.reuse?.steps.length || (!isMaterial(k) && snippet(n)) ? (
+                      <div className="original-label">文档原文</div>
+                    ) : null}
+                    <Preview {...n} follow={follow} />
+                    <Related notes={notes} selected={n} open={actions.open} />
+                  </>
+                )}
               </>
             )}
           </>
@@ -370,8 +465,8 @@ export function Reader({
               <X />
             </button>
           </div>
-          {n.info.headings.length ? (
-            n.info.headings.map((h) => (
+          {headings.length ? (
+            headings.map((h) => (
               <button
                 key={h.anchor}
                 style={{ paddingLeft: (h.level - 1) * 12 }}

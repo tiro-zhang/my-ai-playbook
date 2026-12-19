@@ -1,17 +1,14 @@
-import { type RefObject, useState, useEffect } from 'react'
+import { type RefObject } from 'react'
+import { OrganizeResults, selectionFor, type SelectionState } from './Selection'
 import {
   Bookmark,
   Puzzle,
-  FolderInput,
   Settings2,
-  Blocks,
+  FolderInput,
   ScanLine,
   Upload,
   SquareCheckBig,
-  Trash2,
   ArchiveRestore,
-} from 'lucide-react'
-import {
   BarChart3,
   Layers3,
   FileInput,
@@ -28,12 +25,15 @@ import { facets, unique } from '../shared/markdown.mjs'
 import { groupOf, isMaterial } from '../shared/materials.mjs'
 import { types, kinds, kind, statuses, type Note } from './model'
 import { Badge, Entries, type Actions } from './Dashboard'
-import { Scenes, SearchBox } from './Header'
+import { SearchBox } from './Header'
+import { SearchStatus } from './DocumentSearch'
+import { Scenes, chooseScene, useScenes } from './Scenes'
+import { sceneLabel } from '../shared/scenes.mjs'
 import { ActionMenu, type Choice } from './ActionMenu'
 import { type Dimension, type Scope, terms, keys, initial, dimensions } from './Lookup'
 
 export const hasFilters = (scope: Scope) =>
-  !!(scope.query || Object.values(scope.filters).some((list) => list?.length))
+  !!(scope.unassigned || scope.query || Object.values(scope.filters).some((list) => list?.length))
 
 export function AssetIndex({
   notes,
@@ -46,28 +46,20 @@ export function AssetIndex({
   update: (next: Scope) => void
   plugins: () => void
 }) {
-  const active =
-    scope.page === 'all' || scope.page === 'home' || scope.page === 'search'
-      ? scope.filters.category
-      : undefined
+  const selectType = (category: string[]) =>
+    update({ ...scope, page: 'all', filters: { ...scope.filters, category } })
+  const active = scope.filters.category
   return (
     <aside className="asset-index" aria-label="资产分类">
       <h2>资产分类</h2>
-      <button
-        aria-pressed={scope.page === 'all' && !active?.length}
-        onClick={() => update(initial('all'))}
-      >
+      <button aria-pressed={scope.page === 'all' && !active?.length} onClick={() => selectType([])}>
         全部资产<small>{notes.filter((n) => kind(n) !== 'inbox').length}</small>
       </button>
       {kinds.map((k) => {
         const label = types[k].name
-        const pressed = scope.page === k || active?.includes(label) || false
+        const pressed = active?.includes(label) || false
         return (
-          <button
-            key={k}
-            aria-pressed={pressed}
-            onClick={() => update({ ...initial('all'), filters: { category: [label] } })}
-          >
+          <button key={k} aria-pressed={pressed} onClick={() => selectType([label])}>
             <Badge compact k={k} />
             {label}
             <small>{notes.filter((n) => kind(n) === k).length}</small>
@@ -81,12 +73,8 @@ export function AssetIndex({
           插件库
         </button>
       </div>
-      {scope.page === 'plugins' && (
-        <>
-          <h2>场景</h2>
-          <Scenes side scope={scope} update={update} />
-        </>
-      )}
+      <h2>场景</h2>
+      <Scenes side scope={scope} update={update} />
     </aside>
   )
 }
@@ -132,7 +120,9 @@ export function Results({
   sidebar,
   toggleSidebar,
   plugins,
+  selection,
 }: {
+  selection: SelectionState
   scope: Scope
   update: (s: Scope) => void
   notes: Note[]
@@ -155,30 +145,27 @@ export function Results({
 }) {
   const { query, filters, page } = scope
   const inbox = page === 'inbox'
-  const assets = page === 'all' || kinds.some((k) => k === page)
-  const [batch, setBatch] = useState(false)
-  const [paths, setPaths] = useState<string[]>([])
-  const selected = new Set(paths)
-  const picked = notes.filter((n) => kind(n) !== 'inbox' && selected.has(n.path))
-  const togglePath = (path: string) =>
-    setPaths((prev) => (prev.includes(path) ? prev.filter((p) => p !== path) : [...prev, path]))
-  const skillFilter =
-    page === 'skills' ||
-    (filters.category?.length === 1 && filters.category[0] === types.skills.name)
-  useEffect(() => {
-    if (!batch) return
-    const live = new Set(notes.map((n) => n.path))
-    setPaths((prev) => prev.filter((p) => live.has(p)))
-  }, [notes, batch])
+  const { scenes } = useScenes()
+  const assets = page === 'all'
+  const batch = selection.active
+  const incomplete = actions.search?.pending || !!actions.search?.issues.length
+  const count = results.length + ' 条'
+  const resultCount = !incomplete
+    ? count
+    : results.length
+      ? '已找到 ' + count
+      : actions.search?.pending
+        ? '查找中'
+        : '结果不完整'
+  const picks = selectionFor(selection, results, notes)
+  const skillFilter = filters.category?.length === 1 && filters.category[0] === types.skills.name
   const options: Record<Dimension, string[]> = {
     group: unique(
       notes
         .filter((n) => {
           const k = kind(n)
           return (
-            isMaterial(k) &&
-            (!kinds.some((x) => page === x) || page === k) &&
-            (!filters.category?.length || filters.category.includes(types[k].name))
+            isMaterial(k) && (!filters.category?.length || filters.category.includes(types[k].name))
           )
         })
         .map((n) => groupOf(n.path)),
@@ -190,12 +177,29 @@ export function Results({
     tags: [],
   }
   for (const f of facets) options[f] = unique(notes.flatMap((n) => n.info[f]))
+  options.scenes = scenes.filter((s) => s.count).map((s) => s.name)
   const active = hasFilters(scope)
   const imports: Choice[] = [
+    { label: '导入 Markdown', Icon: FileInput, run: () => actions.manage({ mode: 'markdown' }) },
+    { label: '扫描本机规则', Icon: FileSearch, run: () => actions.manage({ mode: 'scanRules' }) },
+    { label: '扫描本机 Skill', Icon: ScanLine, run: () => actions.manage({ mode: 'import' }) },
     { label: '扫描插件', Icon: Puzzle, run: () => actions.manage({ mode: 'scanPlugins' }) },
   ]
-  const management: Choice[] = [{ label: '插件库', Icon: Puzzle, run: plugins }]
+  const sync: Choice[] = [
+    { label: '同步到工具', Icon: Upload, run: () => actions.manage({ mode: 'multi' }) },
+    { label: '同步到 Codex', Icon: Upload, run: () => actions.manage({ mode: 'export' }) },
+  ]
+  const management: Choice[] = [
+    { label: '模板中心', Icon: FileStack, run: templates },
+    { label: '查看统计', Icon: BarChart3, run: stats },
+    { label: '回收站', Icon: ArchiveRestore, run: () => actions.manage({ mode: 'trash' }) },
+    { label: '管理工具', Icon: Settings2, run: () => actions.manage({ mode: 'tools' }) },
+    { label: '开源收藏', Icon: Bookmark, run: () => actions.manage({ mode: 'collection' }) },
+    { label: '插件库', Icon: Puzzle, run: plugins },
+    { label: '批量同步', Icon: Upload, children: sync },
+  ]
   function toggle(key: Dimension, x: string) {
+    if (key === 'scenes') return update(chooseScene(scope, x))
     const prior = filters[key] || []
     update({
       ...scope,
@@ -209,7 +213,7 @@ export function Results({
   const choices = keys.filter((key) =>
     key === 'group'
       ? !inbox && (!!options.group.length || !!filters.group?.length)
-      : !inbox || (key !== 'category' && key !== 'state'),
+      : !inbox || (key !== 'category' && key !== 'state' && key !== 'scenes'),
   )
   return (
     <div className="result-set">
@@ -226,17 +230,32 @@ export function Results({
                   清空历史
                 </button>
               )}
-              {assets && !reading && (
-                <>
-                  <button className="secondary" onClick={templates}>
-                    <FileStack />
-                    模板中心
-                  </button>
-                  <button className="secondary" onClick={stats}>
-                    <BarChart3 />
-                    查看统计
-                  </button>
-                </>
+              {assets && (
+                <div className="asset-tools" aria-label="资产管理" role="group">
+                  {!reading && (
+                    <>
+                      <ActionMenu label="导入" icon={FolderInput} choices={imports} align="left" />
+                      <button
+                        className="compose-entry"
+                        onClick={() => actions.manage({ mode: 'compose' })}
+                      >
+                        <Layers3 />
+                        组合使用
+                      </button>
+                      {!selection.scene && (
+                        <button
+                          className="selection-entry"
+                          aria-pressed={batch}
+                          onClick={() => (batch ? selection.leave() : selection.begin())}
+                        >
+                          <SquareCheckBig />
+                          {batch ? '退出选择' : '批量选择'}
+                        </button>
+                      )}
+                    </>
+                  )}
+                  <ActionMenu label="管理" icon={Settings2} choices={management} />
+                </div>
               )}
               {inbox && (
                 <button className="secondary" onClick={quick}>
@@ -248,113 +267,17 @@ export function Results({
           </div>
           {assets && !reading && (
             <>
-              <div className="asset-tools" aria-label="资产管理" role="group">
-                <div className="material-tools">
-                  <button
-                    className="compose-entry"
-                    onClick={() => actions.manage({ mode: 'compose' })}
-                  >
-                    <Layers3 />
-                    组合使用
-                  </button>
-                  <button onClick={() => actions.manage({ mode: 'scanRules' })}>
-                    <FileSearch />
-                    扫描本机规则
-                  </button>
-                  <button onClick={() => actions.manage({ mode: 'markdown' })}>
-                    <FileInput />
-                    导入 Markdown
-                  </button>
-                </div>
-                <div className="sync-tools">
-                  <button
-                    className="skill-filter"
-                    aria-pressed={skillFilter}
-                    onClick={() =>
-                      update({
-                        ...scope,
-                        page: 'all',
-                        filters: {
-                          ...scope.filters,
-                          group: [],
-                          category: skillFilter ? [] : [types.skills.name],
-                        },
-                      })
-                    }
-                  >
-                    <Blocks />
-                    Skills <span>{notes.filter((n) => kind(n) === 'skills').length}</span>
+              {skillFilter && (
+                <div className="skill-shortcuts">
+                  <button onClick={() => actions.manage({ mode: 'import' })}>
+                    <ScanLine />
+                    扫描本机 Skill
                   </button>
                   <button onClick={() => actions.manage({ mode: 'collection' })}>
                     <Bookmark />
                     开源收藏
                   </button>
-                  <button onClick={() => actions.manage({ mode: 'tools' })}>
-                    <Settings2 />
-                    管理工具
-                  </button>
-                  <button onClick={() => actions.manage({ mode: 'import' })}>
-                    <ScanLine />
-                    扫描本机 Skill
-                  </button>
-                  <button onClick={() => actions.manage({ mode: 'multi' })}>
-                    <Upload />
-                    同步到工具
-                  </button>
-                  <button onClick={() => actions.manage({ mode: 'export' })}>
-                    <Upload />
-                    同步到 Codex
-                  </button>
-                </div>
-                <div className="organize-tools">
-                  <ActionMenu label="导入" icon={FolderInput} choices={imports} align="left" />
-                  <button
-                    aria-pressed={batch}
-                    onClick={() => {
-                      setBatch(!batch)
-                      setPaths([])
-                    }}
-                  >
-                    <SquareCheckBig />
-                    {batch ? '退出选择' : '批量选择'}
-                  </button>
-                  <button onClick={() => actions.manage({ mode: 'trash' })}>
-                    <ArchiveRestore />
-                    回收站
-                  </button>
-                  <ActionMenu label="管理" icon={Settings2} choices={management} />
-                </div>
-              </div>
-              {batch && (
-                <div className="batch-strip">
-                  <details>
-                    <summary>已选 {picked.length} 项</summary>
-                    <div>
-                      {picked.length
-                        ? picked.map((n) => (
-                            <button
-                              key={n.path}
-                              title={n.path}
-                              onClick={() => togglePath(n.path)}
-                              aria-label={'取消选择「' + n.info.title + '」'}
-                            >
-                              {n.info.title}
-                              <X />
-                            </button>
-                          ))
-                        : '勾选要移入回收站的资产'}
-                    </div>
-                  </details>
-                  <button
-                    disabled={!picked.length}
-                    className="delete-selection"
-                    onClick={() =>
-                      actions.manage({ mode: 'delete', paths: picked.map((n) => n.path) })
-                    }
-                  >
-                    <Trash2 />
-                    删除所选
-                  </button>
+                  <ActionMenu label="批量同步" icon={Upload} choices={sync} />
                 </div>
               )}
             </>
@@ -366,12 +289,13 @@ export function Results({
             exit={page === 'search' ? exit : undefined}
           />
           {page === 'search' && (
-            <small className="search-hint">全库搜索 · 包含收件箱和 {kinds.length} 类资产</small>
+            <small className="search-hint">
+              全库搜索 · 包含收件箱、{kinds.length} 类资产及个人 Skill 包内文档
+            </small>
           )}
-          {!inbox && !reading && <Scenes scope={scope} update={update} />}
         </>
       )}
-      <div className="results-head">
+      <div className="results-head" tabIndex={-1}>
         {inbox ? (
           <div className="tabs" role="group" aria-label="整理状态">
             {allInbox.map((label) => (
@@ -390,28 +314,53 @@ export function Results({
             ))}
           </div>
         ) : (
-          embedded && <h2>{query ? '搜索结果' : filters.scenes?.join('、') || '筛选结果'}</h2>
+          embedded && (
+            <h2>
+              {!active && batch
+                ? '全部资产'
+                : query
+                  ? '搜索结果'
+                  : scope.unassigned
+                    ? '未设场景'
+                    : filters.scenes?.map(sceneLabel).join('、') || '筛选结果'}
+            </h2>
+          )
         )}
         <span role="status" className="result-count">
-          {results.length} 条
+          {resultCount}
         </span>
         <div className="filters">
           {choices.map((key) => (
             <select
               key={key}
               value=""
-              className={filters[key]?.length ? 'filtered' : ''}
+              className={
+                filters[key]?.length || (key === 'scenes' && scope.unassigned) ? 'filtered' : ''
+              }
               aria-label={dimensions[key] + '筛选'}
-              onChange={(e) => toggle(key, e.target.value)}
+              onChange={(e) =>
+                e.target.selectedOptions[0].hasAttribute('data-unassigned')
+                  ? update(chooseScene(scope))
+                  : toggle(key, e.target.value)
+              }
             >
               <option disabled value="">
                 {dimensions[key]}
-                {filters[key]?.length ? ' · ' + filters[key]!.length : ''}
+                {filters[key]?.length
+                  ? ' · ' + filters[key]!.length
+                  : key === 'scenes' && scope.unassigned
+                    ? ' · 1'
+                    : ''}
               </option>
+              {key === 'scenes' && !inbox && (
+                <option value=":empty" data-unassigned>
+                  {scope.unassigned ? '✓ ' : ''}未设场景
+                </option>
+              )}
               {options[key].map((x) => (
                 <option key={x} value={x}>
                   {filters[key]?.includes(x) ? '✓ ' : ''}
-                  {x}
+                  {key === 'scenes' ? sceneLabel(x) : x}
                 </option>
               ))}
             </select>
@@ -419,7 +368,7 @@ export function Results({
           {active && (
             <button className="link" onClick={() => update(initial(page))}>
               <X />
-              {embedded ? '返回首页' : '清除筛选'}
+              {embedded && !batch ? '返回首页' : '清除筛选'}
             </button>
           )}
         </div>
@@ -437,8 +386,14 @@ export function Results({
           ))}
         </div>
       </div>
-      {choices.some((k) => filters[k]?.length) && (
+      {(scope.unassigned || choices.some((k) => filters[k]?.length)) && (
         <div className="chips criteria">
+          {scope.unassigned && (
+            <button onClick={() => update(chooseScene(scope))}>
+              未设场景
+              <X />
+            </button>
+          )}
           {choices.map((key) =>
             filters[key]?.map((x) => (
               <button key={key + x} onClick={() => toggle(key, x)}>
@@ -449,19 +404,19 @@ export function Results({
           )}
         </div>
       )}
+      {!reading && (embedded || page === 'search' || (assets && batch)) && (
+        <OrganizeResults selection={selection} scope={picks} actions={actions} assets={assets} />
+      )}
+      {actions.search && <SearchStatus search={actions.search} />}
       {results.length ? (
         <Entries
           items={results}
-          actions={
-            assets && !reading && batch
-              ? { ...actions, batch: { selected, toggle: togglePath } }
-              : actions
-          }
+          actions={!reading && batch ? { ...actions, batch: picks.batch } : actions}
           grid={grid}
           words={terms(query)}
           viewed={page === 'history'}
         />
-      ) : (
+      ) : incomplete ? null : (
         <div className="empty">
           <Search />
           <h3>
@@ -478,6 +433,15 @@ export function Results({
             <button className="secondary" onClick={() => update(initial(page))}>
               重置全部条件
             </button>
+          ) : assets && !notes.some((n) => kind(n) !== 'inbox') ? (
+            <div className="empty-actions">
+              <button className="secondary" onClick={() => actions.manage({ mode: 'markdown' })}>
+                导入 Markdown
+              </button>
+              <button className="secondary" onClick={() => actions.manage({ mode: 'import' })}>
+                扫描本机 Skill
+              </button>
+            </div>
           ) : (
             <button className="secondary" onClick={inbox ? quick : templates}>
               {inbox ? '写一条记录' : '浏览模板'}

@@ -101,18 +101,23 @@ export const copyLabel = (n: Note) =>
       : n.info.prompt !== undefined
         ? '复制提示词'
         : kind(n) === 'skills'
-          ? '复制 Skill'
+          ? '复制入口源码'
           : '复制全文'
 export const promptText = (n: Note) => n.info.prompt ?? n.content
 export const labels = { scenes: '场景', tools: '工具', tags: '标签' }
 export type DraftRef = { id: string; revision: string }
+export type EntryRef = Pick<Note, 'path' | 'revision'>
+export type Personal = EntryRef & { packageVersion: string }
+export const entryRef = ({ path, revision }: Note): EntryRef => ({ path, revision })
 export type Management =
+  | { mode: 'scenes' }
+  | { mode: 'classification'; items: EntryRef[]; hidden?: string[]; scene?: string }
+  | { mode: 'personal'; personal: Personal; finished: () => void }
   | { mode: 'scanRules' | 'markdown' }
   | { mode: 'compose'; note?: Note; full?: boolean }
   | { mode: 'import' | 'export' | 'multi' | 'tools' | 'trash' | 'collection' }
   | { mode: 'scanPlugins' }
   | { mode: 'delete'; paths: string[] }
-  | { mode: 'files'; note: Note }
 export type DraftSummary = DraftRef & { title: string; updated: number; category: Kind }
 export function formatDay(ms: number) {
   const d = new Date(ms)

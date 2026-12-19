@@ -10,6 +10,8 @@ import { pluginLibrary } from './plugin-library.mjs'
 import { skillSync } from './skill-sync.mjs'
 import { assetTrash } from './trash.mjs'
 import { materialImport } from './material-import.mjs'
+import { classification } from './classification.mjs'
+import { skillDocumentSearch } from './skill-document-search.mjs'
 import { byteLimit } from '../shared/materials.mjs'
 
 const files = {
@@ -30,6 +32,8 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
   ]) {
     for (const [key, run] of Object.entries(group)) actions.set('/api/plugins/' + prefix + key, run)
   }
+  const documents = skillDocumentSearch(root)
+  const searchPath = '/api/assets/skill-document-search'
   for (const [key, run] of Object.entries(collection.actions))
     actions.set('/api/skill-collection/' + key, run)
   for (const [key, run] of Object.entries(use)) actions.set('/api/skill-collection/use/' + key, run)
@@ -37,6 +41,8 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
     actions.set('/api/assets/' + key, run)
   for (const [key, run] of Object.entries(materialImport(root, data, home)))
     actions.set('/api/material-import/' + key, run)
+  for (const [key, run] of Object.entries(classification(root, data)))
+    actions.set('/api/classification/' + key, run)
   const server = createServer(async (req, res) => {
     res.setHeader(
       'Content-Security-Policy',
@@ -89,6 +95,7 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
         req.method === 'POST' &&
           (upload ||
             discard ||
+            route === searchPath ||
             actions.has(route) ||
             ['/api/save', '/api/drafts', '/api/favorite'].includes(route)),
         '操作不可用',
@@ -121,6 +128,7 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
         check(false, '请求格式错误')
       }
       check(payload && typeof payload === 'object', '请求格式错误')
+      if (route === searchPath) return res.end(JSON.stringify(await documents.search(payload, res)))
       if (actions.has(route)) return res.end(JSON.stringify(await actions.get(route)(payload)))
       if (discard) return res.end(JSON.stringify(data.drafts.discard({ ...payload, id: draft[1] })))
       if (route === '/api/drafts') return res.end(JSON.stringify(data.drafts.save(payload)))
@@ -136,6 +144,7 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
   })
   server.on('close', plugins.close)
   server.on('close', collection.close)
+  server.on('close', documents.close)
   return server
 }
 

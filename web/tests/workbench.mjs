@@ -17,7 +17,8 @@ for (const path of ['prompts/编程开发', 'sop/软件研发', 'tools/Codex'])
   fs.mkdirSync(join(dir, path), { recursive: true })
 const db = library(dir)
 const file = (path) => fs.readFileSync(join(dir, path), 'utf8')
-const server = app(dir)
+const home = fs.mkdtempSync(join(dir, '.test-home-'))
+const server = app(dir, { home })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const base = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch({
@@ -174,7 +175,9 @@ async function captureAndCreate(p) {
     .replace('{{材料}}', '仅用于本次复用的内容')
   assert.equal(await copied(), expected)
   assert.equal(
-    await p.evaluate(() => Object.values(localStorage).some((v) => v.includes('仅用于本次复用的内容'))),
+    await p.evaluate(() =>
+      Object.values(localStorage).some((v) => v.includes('仅用于本次复用的内容')),
+    ),
     false,
   )
   await p.evaluate(() => (window.rejectCopy = true))
@@ -232,7 +235,9 @@ async function progressAndSearch(p, n) {
   assert(await p.locator('.steps input').first().isChecked())
   assert.equal(file(sop.path), sop.content)
   assert(
-    !(await p.evaluate(() => Object.values(localStorage).some((v) => v.includes('记录下周优先项')))),
+    !(await p.evaluate(() =>
+      Object.values(localStorage).some((v) => v.includes('记录下周优先项')),
+    )),
   )
   await click('工作台')
   await click('继续执行')
@@ -328,7 +333,9 @@ async function touchAndLayout() {
   const p = await setup({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
   const { click, reader, dialog, field, heading, choose, snap } = controls(p)
   async function widths(name) {
-    for (const width of [320, 360, 375, 390, 680, 720, 721, 820, 821, 920, 921, 1020, 1280, 1440, 390]) {
+    for (const width of [
+      320, 360, 375, 390, 680, 720, 721, 820, 821, 920, 921, 1020, 1280, 1440, 390,
+    ]) {
       await p.setViewportSize({ width, height: 844 })
       const bad = await overflow(p)
       assert.deepEqual(bad, [], name + ' ' + width + 'px ' + bad.join(', '))

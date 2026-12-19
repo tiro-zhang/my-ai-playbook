@@ -14,11 +14,13 @@ import {
 } from './model'
 import { Dashboard, Templates, type Actions } from './Dashboard'
 import { AssetIndex, Results, SidebarToggle, hasFilters } from './Discovery'
-import { initial, matchNotes } from './Lookup'
+import { initial, matchNotes, candidates } from './Lookup'
+import { useDocumentSearch } from './DocumentSearch'
+import { useSelection } from './Selection'
 import { Reader, Handoff, Dialog } from './Reader'
 import { Editor, type Edit } from './Editor'
 import { type Stored } from './useDraft'
-import { useNavigation } from './Navigation'
+import { useNavigation, useResultFocus } from './Navigation'
 import { Header, Hero } from './Header'
 import { useCapture } from './Capture'
 import { useProgress, snippet } from './Reuse'
@@ -27,9 +29,9 @@ import { SkillTools } from './SkillTools'
 import './skill-tools.css'
 import { Plugins, ScanPlugins } from './Plugins'
 import { SkillCollection } from './SkillCollection'
+import { Classification } from './Classification'
 import { SkillSync } from './SkillSync'
 import { TrashDialog } from './TrashDialog'
-import { SkillFiles } from './FileReview'
 import { isMaterial } from '../shared/materials.mjs'
 import { MaterialImport } from './MaterialImport'
 import { Composer } from './Composer'
@@ -40,6 +42,8 @@ import './workbench.css'
 import './management.css'
 import './materials.css'
 import './playbook.css'
+import './document-search.css'
+import { SceneManager, SceneProvider } from './Scenes'
 const pages: Record<string, string> = {
   home: '工作台',
   history: '最近浏览',
@@ -55,7 +59,7 @@ type Modal =
   | ({ mode: 'edit' } & Edit)
   | { mode: 'request' | 'fill'; note: Note }
   | { mode: 'choose'; original?: Note }
-  | { mode: 'settings' | 'stats' | 'index' }
+  | { mode: 'settings' | 'stats' | 'index' | 'templateCenter' }
 type Visit = { path: string; time: number; generation?: number }
 const visits = (id: string): Visit[] => {
   try {
@@ -102,6 +106,13 @@ function App() {
   const { scope, trail, current, active, grid, open, follow, full, expand, closeReader, travel } =
     nav
   const { page } = scope
+  const selection = useSelection(
+    data?.libraryId || '',
+    kinds.some((k) => k === page) ? 'all' : page,
+  )
+  useEffect(() => {
+    if (modal?.mode === 'classification' && !selection.active) setModal(undefined)
+  }, [modal, selection.active])
   useEffect(() => {
     if (modal?.mode !== 'scanPlugins') return
     const leaveScan = () => setModal(undefined)
@@ -159,6 +170,7 @@ function App() {
     }
   }
   function go(dest: string, state = '') {
+    selection.discard()
     setModal(undefined)
     nav.go(dest, state)
   }
@@ -176,7 +188,14 @@ function App() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (modal || manual !== undefined || e.isComposing || e.defaultPrevented) return
+      if (
+        modal ||
+        manual !== undefined ||
+        document.querySelector('dialog[open]') ||
+        e.isComposing ||
+        e.defaultPrevented
+      )
+        return
       const typing =
         e.target instanceof HTMLElement &&
         ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)
@@ -184,9 +203,16 @@ function App() {
         e.preventDefault()
         if (data) nav.beginSearch()
       } else if (e.key === 'Escape') {
-        if (full) expand()
+        if (current?.file && trail.past.length) travel('past')
+        else if (full) expand()
         else if (current) closeReader()
-        else if (page === 'search') nav.exit()
+        else if (selection.active) {
+          const details = document.querySelector<HTMLDetailsElement>('.batch-strip details[open]')
+          if (details) {
+            details.open = false
+            details.querySelector('summary')?.focus()
+          } else selection.leave()
+        } else if (page === 'search') nav.exit()
         else if (page === 'home' && hasFilters(scope)) nav.update(initial('home'))
       } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (e.key === '?') settings()
@@ -253,15 +279,35 @@ function App() {
     selected: trail.selected,
   }
   const onHome = page === 'home' && !current
-  const scoped = page === 'templates' ? initial('all') : scope
-  const results = onHome && !hasFilters(scope) ? [] : matchNotes(notes, scoped, actions, paths)
-  const libraryPage = scoped.page === 'all' || kinds.some((k) => k === scoped.page) || !!nav.plugin
+  // Older bookmarks and the statistics chart still address a type as a page.
+  // Show that constraint in the same editable filter as the sidebar selection.
+  const directType = kinds.find((k) => k === page)
+  const scoped =
+    page === 'templates'
+      ? initial('all')
+      : directType
+        ? {
+            ...scope,
+            page: 'all',
+            filters: { ...scope.filters, category: [types[directType].name] },
+          }
+        : scope
+  const libraryPage = scoped.page === 'all' || !!nav.plugin
   const showIndex = libraryPage && sidebar && wide && !full
   const indexControls = {
     sidebar: showIndex || modal?.mode === 'index',
     toggleSidebar: () => (wide ? setSidebar(!sidebar) : setModal({ mode: 'index' })),
   }
   const plugins = () => go('plugins')
+  const pool =
+    onHome && !hasFilters(scope) && !selection.active
+      ? []
+      : candidates(notes, scoped, actions, paths).filter(
+          (n) => !selection.scene || kind(n) !== 'inbox',
+        )
+  const search = useDocumentSearch(data, pool, scoped, paths, current, !!modal, nav.openHit, load)
+  useResultFocus(nav.returning, search.pending, scope, data?.libraryId)
+  const { results } = search
   async function saved(path: string, warning?: string) {
     setModal(undefined)
     const d = await load()
@@ -282,10 +328,11 @@ function App() {
   const resultsView = (
     <Results
       scope={scoped}
+      selection={selection}
       update={nav.update}
       notes={notes}
       results={results}
-      actions={actions}
+      actions={{ ...actions, search }}
       heading={
         page === 'home'
           ? hasFilters(scope)
@@ -301,7 +348,7 @@ function App() {
       input={nav.search}
       exit={nav.exit}
       stats={() => setModal({ mode: 'stats' })}
-      templates={() => go('templates')}
+      templates={() => setModal({ mode: 'templateCenter' })}
       quick={capture.expand}
       embedded={onHome}
       reading={!!current}
@@ -310,7 +357,12 @@ function App() {
     />
   )
   return (
-    <>
+    <SceneProvider
+      key={data?.libraryId}
+      libraryId={data?.libraryId || ''}
+      notes={notes}
+      manage={() => setModal({ mode: 'scenes' })}
+    >
       <a
         href="#content"
         className="skip"
@@ -351,7 +403,11 @@ function App() {
               scope={scope}
               update={nav.update}
               input={nav.search}
-              submit={() => (hasFilters(scope) ? nav.beginSearch(true) : go('all'))}
+              submit={
+                selection.active
+                  ? undefined
+                  : () => (hasFilters(scope) ? nav.beginSearch(true) : go('all'))
+              }
             />
             <Dashboard
               {...{
@@ -368,7 +424,7 @@ function App() {
               }}
               drafts={drafts.filter((d) => d.id !== capture.draft.ref?.id)}
             >
-              {hasFilters(scope) ? resultsView : null}
+              {hasFilters(scope) || selection.active ? resultsView : null}
             </Dashboard>
           </>
         ) : page === 'templates' && !current ? (
@@ -438,7 +494,24 @@ function App() {
                   }}
                 />
                 <Reader
-                  key={current.path}
+                  key={
+                    current.path +
+                    (current.documentVersion || '') +
+                    String(current.position?.offset ?? '')
+                  }
+                  prepared={nav.prepared}
+                  retrySearch={
+                    current.documentVersion
+                      ? () => {
+                          closeReader()
+                          void search.retry()
+                        }
+                      : undefined
+                  }
+                  place={current}
+                  openFile={nav.openFile}
+                  notify={notify}
+                  refresh={refresh}
                   note={active}
                   {...{ notes, actions, follow, copy, full }}
                   expand={expand}
@@ -448,8 +521,16 @@ function App() {
                   }
                   organize={(k) => create(k, active, isMaterial(k))}
                   codex={() => active && setModal({ mode: 'request', note: active })}
-                  outside={page !== 'home' && !!active && !results.includes(active)}
-                  back={trail.past.length ? () => travel('past') : undefined}
+                  outside={
+                    (page !== 'home' || hasFilters(scope)) && !!active && !results.includes(active)
+                  }
+                  back={
+                    trail.past.length
+                      ? () => travel('past')
+                      : current.documentVersion
+                        ? closeReader
+                        : undefined
+                  }
                   forward={trail.future.length ? () => travel('future') : undefined}
                 />
               </>
@@ -491,8 +572,54 @@ function App() {
           </div>
         </Dialog>
       )}
+      {modal?.mode === 'templateCenter' && (
+        <Dialog close={close} wide>
+          <h2>模板中心</h2>
+          <p className="help">选择类型，核对 Markdown 预览和存放目录后保存。</p>
+          <Templates create={create} />
+        </Dialog>
+      )}
+      {modal?.mode === 'scenes' && (
+        <SceneManager
+          close={close}
+          associate={(name) => {
+            setModal(undefined)
+            selection.begin(name, nav.beginAssociation())
+          }}
+        />
+      )}
       {modal?.mode === 'scanPlugins' && <ScanPlugins close={close} done={plugins} />}
       {modal?.mode === 'collection' && <SkillCollection close={close} refresh={load} />}
+      {modal?.mode === 'classification' && selection.active && (
+        <Classification
+          items={modal.items}
+          hidden={modal.hidden}
+          scene={modal.scene}
+          close={() => setModal(undefined)}
+          refresh={load}
+          changeItems={selection.replace}
+          done={(action, scene) => {
+            setModal(undefined)
+            if (action === 'view' && scene) {
+              selection.discard()
+              nav.go('all', '', { scenes: [scene] })
+            } else if (action === 'continue' || (libraryPage && !modal.scene)) {
+              selection.resume()
+            } else selection.leave()
+          }}
+        />
+      )}
+      {modal?.mode === 'personal' && (
+        <SkillSync
+          direction="multi"
+          personal={modal.personal}
+          close={close}
+          refresh={async () => {
+            modal.finished()
+            return load()
+          }}
+        />
+      )}
       {modal?.mode === 'tools' && <SkillTools close={close} />}
       {(modal?.mode === 'import' || modal?.mode === 'export' || modal?.mode === 'multi') && (
         <SkillSync direction={modal.mode} close={close} refresh={load} />
@@ -514,7 +641,6 @@ function App() {
           edit={(n) => setModal({ mode: 'edit', category: kind(n), note: n })}
         />
       )}
-      {modal?.mode === 'files' && <SkillFiles note={modal.note} close={close} />}
       {(modal?.mode === 'trash' || modal?.mode === 'delete') && (
         <TrashDialog
           paths={modal.mode === 'delete' ? modal.paths : undefined}
@@ -589,8 +715,8 @@ function App() {
             )}
           </div>
           <p className="help">
-            整理请求需要自行粘贴到 Codex。资产库只在你确认「同步到
-            Codex」时写入所选用户目录。扫描、编辑和删除均不会卸载本机 Skill。
+            整理请求需要自行粘贴到
+            Codex。只有确认同步后才会写入所选工具目录。扫描、编辑和删除均不会卸载本机 Skill。
           </p>
           <div className="dialog-foot">
             <button className="link" onClick={refresh}>
@@ -637,7 +763,7 @@ function App() {
         </div>
       )}
       {message && modal && <Notice text={message} />}
-    </>
+    </SceneProvider>
   )
 }
 

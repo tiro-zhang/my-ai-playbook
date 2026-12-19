@@ -1,13 +1,32 @@
 import fs from 'node:fs'
 import { join } from 'node:path'
 import { check, stat, hash } from './files.mjs'
-import { conflict } from './operations.mjs'
+import { conflict, exact } from './operations.mjs'
 import { uniqueName, contentVersion, snapshot, readChecked, summary } from './trees.mjs'
 import { isSlug, skillHeader } from './skill-header.mjs'
 import { inspect, transferText, setState } from '../shared/markdown.mjs'
 
 const entry = 'SKILL.md'
 export const assetPath = (name) => 'skills/' + name + '/' + entry
+export function personalName(personal) {
+  exact(personal, ['path', 'revision', 'packageVersion'])
+  const name = typeof personal.path === 'string' && personal.path.split('/')[1]
+  check(
+    isSlug(name) &&
+      personal.path === assetPath(name) &&
+      typeof personal.revision === 'string' &&
+      typeof personal.packageVersion === 'string',
+    '请从个人 Skill 详情重新选择',
+  )
+  return name
+}
+export function verifyPersonal(personal, source, db) {
+  conflict(
+    source?.version === personal.packageVersion &&
+      db.revisionFor(personal.path, hash(source.text)) === personal.revision,
+    '当前 Skill 已变化，请刷新后重新核对',
+  )
+}
 export function pack(dir, name, optional = false, listings, raw = false) {
   uniqueName(dir, name, 400, listings?.get(dir))
   const path = join(dir, name)

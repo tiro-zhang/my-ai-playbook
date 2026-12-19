@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { hash, stat, resolve, atomic, check } from './files.mjs'
+import { hash, stat, resolve, atomic, check, fileIdentity } from './files.mjs'
 import { reuse } from './reuse.mjs'
 import { draftStore } from './drafts.mjs'
 import { inspect, publishLinks } from '../shared/markdown.mjs'
@@ -176,7 +176,7 @@ export function library(root) {
       favorites: readLocal('favorites.json', []).filter((p) => present.has(p)),
     }
   }
-  function save({ path, content, revision, draft }) {
+  function save({ path, content, revision, draft }, identity) {
     const parts = notePath(path)
     check(typeof content === 'string' && content.trim(), '内容不能为空')
     if (isMaterial(parts[0]) && !revision) availableMaterial(root, path)
@@ -195,6 +195,7 @@ export function library(root) {
     }
     const file = resolve(root, parts, !revision, 409)
     const previous = stat(file)
+    if (identity) conflict(fileIdentity(previous) === identity, '原文件已替换，请重新核对')
     const digest = previous && hash(fs.readFileSync(file))
     check(
       revision ? previous && revisionFor(path, digest) === revision : !previous,
@@ -212,14 +213,16 @@ export function library(root) {
     }
     const published = []
     try {
-      const output = publishLinks(path, content, (name) => {
-        check(draft, '请先恢复图片所属的草稿')
-        const saved = drafts.publish(draft.id, name)
-        published.push(saved)
-        return saved
-      })
+      const output = identity
+        ? content
+        : publishLinks(path, content, (name) => {
+            check(draft, '请先恢复图片所属的草稿')
+            const saved = drafts.publish(draft.id, name)
+            published.push(saved)
+            return saved
+          })
       if (!previous) resetIfReused(path)
-      atomic(file, output, digest)
+      atomic(file, output, digest, identity)
       const result = { path, revision: revisionFor(path, hash(output)) }
       if (draft) {
         try {
@@ -259,6 +262,12 @@ export function library(root) {
   }
   return {
     list,
+    revisionFor,
+    // Only classification calls this inside its own per-item write lock.
+    saveClassification: ({ path, content, revision, identity }) => {
+      check(identity && revision, '请重新核对原文件')
+      return save({ path, content, revision }, identity)
+    },
     save: (input) => locked(root, () => save(input)),
     createMaterial: (path, content, verifySource) =>
       locked(root, () => {

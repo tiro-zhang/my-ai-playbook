@@ -241,6 +241,18 @@ export function visibleBody(text) {
   return text.replace(head, '')
 }
 
+// Keep offsets in the original file, even with front matter, a BOM, or CRLF.
+export function documentSections(text) {
+  const { nodes, header } = split(text)
+  return nodes
+    .filter((node) => node.type === 'heading')
+    .map((node) => ({
+      start: header.length + node.position.start.offset,
+      end: header.length + node.position.end.offset,
+      label: sourceText(node).slice(0, 100),
+    }))
+}
+
 // Only top-level management comments are ours. A fenced example is user content.
 export function skillText(text) {
   const doc = split(text)

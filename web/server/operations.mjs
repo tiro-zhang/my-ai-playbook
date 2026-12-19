@@ -59,7 +59,7 @@ export function exact(value, keys) {
 }
 
 // One-shot tokens are scoped to this service and channel, never reconstructed from a client plan.
-export function plans() {
+export function plans(capacity = 64) {
   const cache = new Map()
   function get(token) {
     const plan = cache.get(token)
@@ -69,7 +69,7 @@ export function plans() {
   return {
     issue(payload) {
       for (const [k, v] of cache) if (v.expires <= Date.now()) cache.delete(k)
-      if (cache.size >= 64) cache.delete(cache.keys().next().value)
+      if (cache.size >= capacity) cache.delete(cache.keys().next().value)
       const token = randomUUID()
       cache.set(token, { ...payload, expires: Date.now() + 10 * 60 * 1000 })
       return token

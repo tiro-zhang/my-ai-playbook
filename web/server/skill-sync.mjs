@@ -5,7 +5,15 @@ import { join, dirname } from 'node:path'
 import { resolve, check, stat, atomic, hash } from './files.mjs'
 import { plans, exact, locked, message, conflict, execute } from './operations.mjs'
 import { snapshot, moveFree, removeKnown, contentVersion } from './trees.mjs'
-import { compare, copyPack, fileDiff, assetPath } from './skill-packages.mjs'
+import {
+  compare,
+  copyPack,
+  fileDiff,
+  assetPath,
+  pack,
+  personalName,
+  verifyPersonal,
+} from './skill-packages.mjs'
 import { skillTools, identity, workDir } from './skill-tools.mjs'
 import { inventory, linkTarget } from './skill-inventory.mjs'
 import { isSlug } from './skill-header.mjs'
@@ -84,6 +92,7 @@ function transfers(project, db, registry, observed, collection, extract = false)
       }
     }
     const live = compare(roots, db, item)
+    if (item.personal) verifyPersonal(item.personal, live.source, db)
     pending(dest, name, own)
     if (related.some((t) => t.id === 'dsh'))
       check(live.source.description, 'DeepSeek Harness 需要非空的 description')
@@ -116,7 +125,7 @@ function transfers(project, db, registry, observed, collection, extract = false)
       'items',
       'previous',
       'revision',
-      ...(collection ? ['origin'] : []),
+      ...(collection ? ['origin'] : ['personal']),
     ])
     if (collection) {
       exact(input.origin, ['id', 'version'])
@@ -125,7 +134,7 @@ function transfers(project, db, registry, observed, collection, extract = false)
         '收藏来源无效',
       )
     }
-    const { direction, target, targets, items, previous } = input
+    const { direction, target, targets, items, previous, personal } = input
     if (extract) check(direction === 'import', '插件中的 Skill 只能提取到个人库')
     const incoming = direction === 'import',
       multi = targets !== undefined
@@ -140,6 +149,21 @@ function transfers(project, db, registry, observed, collection, extract = false)
     const chosen = multi ? targets : [target ?? 'codex']
     if (!incoming) for (const id of chosen) registry.lookup(rows, id, true)
     const prior = previous && tokens.take({ token: previous })
+    if (prior)
+      conflict(
+        prior.personal?.path === personal?.path &&
+          prior.personal?.revision === personal?.revision &&
+          prior.personal?.packageVersion === personal?.packageVersion,
+        '来源范围已变化，请重新预览',
+      )
+    if (personal !== undefined) {
+      const name = personalName(personal)
+      check(
+        multi && !incoming && items.every((row) => row?.name === name && row.root === 'library'),
+        '详情仅可同步当前个人 Skill，请选择写入目标',
+      )
+      verifyPersonal(personal, pack(registry.root(rows, 'library'), name), db)
+    }
     const seen = new Set(),
       views = [],
       planned = []
@@ -173,6 +197,7 @@ function transfers(project, db, registry, observed, collection, extract = false)
         const id = root + '/' + name + (multi ? '/' + to : '')
         const choice = {
           ...(collection ? { origin: input.origin } : {}),
+          ...(personal ? { personal } : {}),
           id,
           root,
           name,
@@ -208,7 +233,7 @@ function transfers(project, db, registry, observed, collection, extract = false)
       }
     }
     if (prior) conflict(prior.items.length === planned.length)
-    return { items: views, token: tokens.issue({ items: planned }) }
+    return { items: views, token: tokens.issue({ items: planned, personal }) }
   }
 
   function current(item, own) {
@@ -249,6 +274,7 @@ function transfers(project, db, registry, observed, collection, extract = false)
     const expected = contentVersion(live.expected)
     let installed = false,
       verified = false
+    const result = { status: item.action === 'create' ? 'created' : 'updated' }
     fs.mkdirSync(work, { mode: 0o700 })
     try {
       record('copy')
@@ -276,16 +302,17 @@ function transfers(project, db, registry, observed, collection, extract = false)
         const path = assetPath(item.name)
         if (live.target) db.packageUpdated(path, stat(join(backup, 'SKILL.md')))
         else db.resetIfReused(path)
+        result.path = path
+        result.revision = db.revisionFor(path, hash(live.text))
       }
       verified = true
       record('verified')
       if (live.target) removeKnown(backup, live.target.entries)
       fs.unlinkSync(log)
       fs.rmdirSync(work)
-      return { status: item.action === 'create' ? 'created' : 'updated' }
+      return result
     } catch (error) {
-      if (verified)
-        return { status: item.action === 'create' ? 'created' : 'updated', warning: recovery }
+      if (verified) return { ...result, warning: recovery }
       try {
         if (installed) {
           conflict(snapshot(destination).digest === expected)

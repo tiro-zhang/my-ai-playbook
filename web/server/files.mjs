@@ -28,7 +28,7 @@ export function resolve(root, parts, create = false, missingStatus = 400) {
 export const fileIdentity = (s) =>
   s && [s.dev, s.ino, s.mode, s.nlink, s.size, s.mtimeMs, s.ctimeMs].join(':')
 
-export function atomic(file, text, revision) {
+export function atomic(file, text, revision, identity) {
   const current = stat(file)
   check(
     revision ? !!current : !current,
@@ -39,6 +39,7 @@ export function atomic(file, text, revision) {
   try {
     fs.writeFileSync(temp, text, { flag: 'wx', mode: current?.mode ?? 0o600 })
     if (revision) {
+      if (identity) check(fileIdentity(stat(file)) === identity, '原文件已替换，请重新核对', 409)
       check(
         hash(fs.readFileSync(file)) === revision,
         '文件已被修改。请复制草稿，刷新后再合并更改。',
