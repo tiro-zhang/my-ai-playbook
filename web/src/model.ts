@@ -110,6 +110,7 @@ export type Management =
   | { mode: 'scanRules' | 'markdown' }
   | { mode: 'compose'; note?: Note; full?: boolean }
   | { mode: 'import' | 'export' | 'multi' | 'tools' | 'trash' | 'collection' }
+  | { mode: 'plugins' | 'scanPlugins' }
   | { mode: 'delete'; paths: string[] }
   | { mode: 'files'; note: Note }
 export type DraftSummary = DraftRef & { title: string; updated: number; category: Kind }

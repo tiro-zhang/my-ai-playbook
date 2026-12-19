@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { check, stat, hash } from './files.mjs'
+import { check, stat, hash, fileIdentity } from './files.mjs'
 import { conflict } from './operations.mjs'
 
 const fold = (name) => name.normalize('NFC').toLowerCase()
@@ -74,13 +74,22 @@ export function contentVersion(entries) {
 
 // An optional file name describes a single Markdown asset, including inside the trash.
 export function snapshot(path, singleName) {
+  return walkTree(path, singleName, true)
+}
+
+// Search must reject unsafe packages without opening scripts, private files or large media.
+export function inventory(path) {
+  return walkTree(path, undefined, false)
+}
+
+function walkTree(path, singleName, digestFiles) {
   const entries = []
   const identities = []
   const root = stat(path)
   check(root, '文件已移走，请刷新后重试', 409)
   function walk(file, rel, s) {
     check(s, '文件已移走，请刷新后重试', 409)
-    identities.push([s.dev, s.ino, s.mode, s.mtimeMs])
+    identities.push(digestFiles ? [s.dev, s.ino, s.mode, s.mtimeMs] : fileIdentity(s))
     if (s.isDirectory() && !singleName) {
       if (rel) entries.push({ path: rel, type: 'dir', size: 0, exec: 0 })
       const seen = new Set()
@@ -93,17 +102,19 @@ export function snapshot(path, singleName) {
         walk(child, rel ? rel + '/' + name : name, stat(child))
       }
     } else {
+      if (!digestFiles) ordinary(s, rel)
       entries.push({
         path: rel,
         type: 'file',
         size: s.size,
         exec: s.mode & 0o111,
-        hash: fileDigest(file, s, rel),
+        ...(digestFiles ? { hash: fileDigest(file, s, rel) } : { identity: fileIdentity(s) }),
       })
     }
   }
   if (!singleName) check(root.isDirectory(), '目标被占用或目录为链接')
   walk(path, singleName || '', root)
+  if (!digestFiles) return { entries, version: hash(JSON.stringify([identities, entries])) }
   return {
     entries,
     version: hash(JSON.stringify([identities, entries])),

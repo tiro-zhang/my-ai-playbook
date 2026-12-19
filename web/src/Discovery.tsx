@@ -1,6 +1,8 @@
 import { type RefObject, useState, useEffect } from 'react'
 import {
   Bookmark,
+  Puzzle,
+  FolderInput,
   Settings2,
   Blocks,
   ScanLine,
@@ -27,6 +29,7 @@ import { groupOf, isMaterial } from '../shared/materials.mjs'
 import { types, kinds, kind, statuses, type Note } from './model'
 import { Badge, Entries, type Actions } from './Dashboard'
 import { Scenes, SearchBox } from './Header'
+import { ActionMenu, type Choice } from './ActionMenu'
 import { type Dimension, type Scope, terms, keys, initial, dimensions } from './Lookup'
 
 export const hasFilters = (scope: Scope) =>
@@ -150,6 +153,12 @@ export function Results({
   }
   for (const f of facets) options[f] = unique(notes.flatMap((n) => n.info[f]))
   const active = hasFilters(scope)
+  const imports: Choice[] = [
+    { label: '扫描插件', Icon: Puzzle, run: () => actions.manage({ mode: 'scanPlugins' }) },
+  ]
+  const management: Choice[] = [
+    { label: '插件库', Icon: Puzzle, run: () => actions.manage({ mode: 'plugins' }) },
+  ]
   function toggle(key: Dimension, x: string) {
     const prior = filters[key] || []
     update({
@@ -272,6 +281,7 @@ export function Results({
                   </button>
                 </div>
                 <div className="organize-tools">
+                  <ActionMenu label="导入" icon={FolderInput} choices={imports} align="left" />
                   <button
                     aria-pressed={batch}
                     onClick={() => {
@@ -286,6 +296,7 @@ export function Results({
                     <ArchiveRestore />
                     回收站
                   </button>
+                  <ActionMenu label="管理" icon={Settings2} choices={management} />
                 </div>
               </div>
               {batch && (

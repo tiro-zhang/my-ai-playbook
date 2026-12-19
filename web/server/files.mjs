@@ -25,6 +25,9 @@ export function resolve(root, parts, create = false, missingStatus = 400) {
   return file
 }
 
+export const fileIdentity = (s) =>
+  s && [s.dev, s.ino, s.mode, s.nlink, s.size, s.mtimeMs, s.ctimeMs].join(':')
+
 export function atomic(file, text, revision) {
   const current = stat(file)
   check(

@@ -5,6 +5,8 @@ import { library } from './library.mjs'
 import { check } from './files.mjs'
 import { cleanGitTemps } from './shallow-git.mjs'
 import { skillCollection } from './skill-collection.mjs'
+import { cleanPluginTemps } from './plugin-packages.mjs'
+import { pluginLibrary } from './plugin-library.mjs'
 import { skillSync } from './skill-sync.mjs'
 import { assetTrash } from './trash.mjs'
 import { materialImport } from './material-import.mjs'
@@ -15,11 +17,19 @@ const files = {
   '/main.css': ['../dist/workbench/main.css', 'text/css'],
   '/main.js': ['../dist/workbench/main.js', 'text/javascript'],
 }
-export function app(root, { home, gitRunner } = {}) {
+export function app(root, { home, gitRunner, pluginRunner } = {}) {
   const data = library(root)
   const collection = skillCollection(root, gitRunner)
-  const { use, ...sync } = skillSync(root, data, home, collection)
+  const plugins = pluginLibrary(root, { home, gitRunner, pluginRunner })
+  const { use, extract, ...sync } = skillSync(root, data, home, collection, plugins)
   const actions = new Map(Object.entries(sync).map(([key, run]) => ['/api/skill-sync/' + key, run]))
+  for (const [prefix, group] of [
+    ['', plugins.actions],
+    ['install/', plugins.install],
+    ['extract/', extract],
+  ]) {
+    for (const [key, run] of Object.entries(group)) actions.set('/api/plugins/' + prefix + key, run)
+  }
   for (const [key, run] of Object.entries(collection.actions))
     actions.set('/api/skill-collection/' + key, run)
   for (const [key, run] of Object.entries(use)) actions.set('/api/skill-collection/use/' + key, run)
@@ -124,6 +134,7 @@ export function app(root, { home, gitRunner } = {}) {
       )
     }
   })
+  server.on('close', plugins.close)
   server.on('close', collection.close)
   return server
 }
@@ -132,6 +143,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.once('exit', cleanGitTemps)
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(0))
   const port = Number(process.env.PORT || 4321)
+  process.once('exit', () => cleanPluginTemps())
   app(fileURLToPath(new URL('../../', import.meta.url))).listen(port, '127.0.0.1', () =>
     console.log('My AI Playbook  http://127.0.0.1:' + port),
   )

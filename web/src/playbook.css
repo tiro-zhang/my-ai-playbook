@@ -1,0 +1,50 @@
+.asset-tools .action-menu > button svg:last-child,
+.skill-shortcuts .action-menu > button svg:last-child {
+  width: 13px;
+}
+.action-menu {
+  position: relative;
+}
+.action-menu button[aria-expanded='true'] {
+  background: var(--soft);
+  color: var(--blue);
+}
+.menu-options {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 15;
+  width: 188px;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 8px 32px #24406a20,
+    0 2px 6px #2939590b;
+  padding: 6px;
+  border-radius: 12px;
+  max-height: 50dvh;
+  overflow: auto;
+}
+.align-left .menu-options {
+  left: 0;
+  right: auto;
+}
+.action-menu .menu-options button {
+  width: 100%;
+  background: white;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 39px;
+  font-size: 14px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: var(--ink2);
+  border: none;
+}
+.action-menu .menu-options button:hover {
+  background: var(--soft);
+  color: var(--blue);
+}
+.action-menu .menu-options button > svg:nth-child(2) {
+  margin-left: auto;
+}

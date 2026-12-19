@@ -34,7 +34,7 @@ function pending(dir, name, own) {
   }
 }
 
-export function skillSync(project, db, home = homedir(), collection) {
+export function skillSync(project, db, home = homedir(), collection, plugins) {
   const registry = skillTools(project, home),
     observed = new Map()
   const scan = (input) => inventory(registry, db, observed, input)
@@ -42,6 +42,7 @@ export function skillSync(project, db, home = homedir(), collection) {
   const { tools, toolPreview, toolCommit, toolCancel } = registry
   return {
     scan,
+    ...(plugins ? { extract: transfers(project, db, registry, observed, plugins, true) } : {}),
     ...transfers(project, db, registry, observed),
     ...(collection ? { use: transfers(project, db, registry, observed, collection) } : {}),
     tools,
@@ -51,14 +52,12 @@ export function skillSync(project, db, home = homedir(), collection) {
   }
 }
 
-function transfers(project, db, registry, observed, collection) {
+function transfers(project, db, registry, observed, collection, extract = false) {
   const tokens = plans()
   function inspect(item, own) {
-    const rows = registry.rows(),
-      roots = (id) =>
-        collection && id === 'collection'
-          ? collection.source(item.origin.id, item.name, item.origin.version)
-          : registry.root(rows, id)
+    const rows = registry.rows()
+    const origin = collection && collection.source(item.origin.id, item.name, item.origin.version)
+    const roots = (id) => (collection && id === 'collection' ? origin : registry.root(rows, id))
     const { root, name, to, targets } = item
     const incoming = to === 'library'
     const source = roots(root),
@@ -127,6 +126,7 @@ function transfers(project, db, registry, observed, collection) {
       )
     }
     const { direction, target, targets, items, previous } = input
+    if (extract) check(direction === 'import', '插件中的 Skill 只能提取到个人库')
     const incoming = direction === 'import',
       multi = targets !== undefined
     check(incoming || direction === 'export', '方向无效')

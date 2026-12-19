@@ -13,7 +13,7 @@ export const repoName = (s) =>
 export const keyOf = (owner, repo, path) => owner + '/' + repo + '/' + hash(path)
 
 function link(url) {
-  const bad = '请粘贴 GitHub 公开仓库或 Skill 目录的 HTTPS 链接'
+  const bad = '请粘贴 GitHub 公开仓库或具体目录的 HTTPS 链接'
   check(
     typeof url === 'string' && url.length < 2048 && /^https:\/\/github\.com\/[^?#\\\s]+$/.test(url),
     bad,
@@ -187,3 +187,6 @@ export async function download(item, read) {
   const buffers = await read(files)
   return files.map((f, i) => verifyBlob(buffers[i], f))
 }
+
+// Both collection flows use the same public repository and Git object checks.
+export { link as githubSource, file as gitFile, verifyBlob }

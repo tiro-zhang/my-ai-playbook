@@ -27,6 +27,7 @@ export type Outcome = {
   status: string
   error?: string
   warning?: string
+  detail?: string
 }
 export type PanelProps = { close: () => void; refresh: () => Promise<unknown> }
 
@@ -108,6 +109,8 @@ export function Warning({ children }: { children: ReactNode }) {
 }
 
 const outcomes: Record<string, string> = {
+  installed: '已安装',
+  manual: '待手动安装',
   created: '已新增',
   updated: '已覆盖',
   skipped: '已跳过',
@@ -133,10 +136,15 @@ export function Results({
       <div className="outcome-list" role="status">
         {items.map((item) => (
           <div className={item.error ? 'problem' : ''} key={item.id}>
-            {item.error ? <AlertTriangle /> : <CheckCircle2 />}
+            {item.error || item.status === 'manual' || item.status === 'blocked' ? (
+              <AlertTriangle />
+            ) : (
+              <CheckCircle2 />
+            )}
             <div>
               <strong>{item.name}</strong>
               {item.error && <p>{item.error}</p>}
+              {item.detail && <p>{item.detail}</p>}
               {item.warning && <Warning>{item.warning}</Warning>}
             </div>
             <b>{outcomes[item.status]}</b>
@@ -159,7 +167,14 @@ export function Results({
 
 type Preview<T> = { token: string; items: T[] }
 export function usePlan<T>(
-  channel: 'skill-sync' | 'assets' | 'skill-collection' | 'skill-collection/use',
+  channel:
+    | 'plugins'
+    | 'plugins/extract'
+    | 'plugins/install'
+    | 'skill-sync'
+    | 'assets'
+    | 'skill-collection'
+    | 'skill-collection/use',
   refresh: PanelProps['refresh'],
 ) {
   const [plan, setPlan] = useState<Preview<T>>()

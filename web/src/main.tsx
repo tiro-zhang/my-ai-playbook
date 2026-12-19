@@ -24,6 +24,7 @@ import { useProgress, snippet } from './Reuse'
 import { Stats } from './Stats'
 import { SkillTools } from './SkillTools'
 import './skill-tools.css'
+import { Plugins } from './Plugins'
 import { SkillCollection } from './SkillCollection'
 import { SkillSync } from './SkillSync'
 import { TrashDialog } from './TrashDialog'
@@ -37,6 +38,7 @@ import './style.css'
 import './workbench.css'
 import './management.css'
 import './materials.css'
+import './playbook.css'
 const pages: Record<string, string> = {
   home: '工作台',
   history: '最近浏览',
@@ -421,6 +423,9 @@ function App() {
             <button onClick={settings}>偏好设置</button>
           </div>
         </footer>
+      )}
+      {(modal?.mode === 'plugins' || modal?.mode === 'scanPlugins') && (
+        <Plugins close={close} refresh={load} scan={modal.mode === 'scanPlugins'} />
       )}
       {modal?.mode === 'collection' && <SkillCollection close={close} refresh={load} />}
       {modal?.mode === 'tools' && <SkillTools close={close} />}

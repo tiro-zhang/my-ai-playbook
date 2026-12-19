@@ -37,7 +37,7 @@ function replaceEntry(entries, text) {
   )
 }
 
-function changes(before, after) {
+export function changes(before, after) {
   const current = new Map(before.map((e) => [e.path, e]))
   const result = []
   for (const file of after) {
@@ -149,7 +149,8 @@ export function copyPack(source, text, dest) {
     const original = join(source.path, file.path)
     const s = stat(original)
     conflict(s?.isFile() && s.nlink === 1)
-    if (file.path === entry) fs.writeFileSync(target, text, { flag: 'wx', mode: 0o600 })
+    if (file.path === entry && text !== undefined)
+      fs.writeFileSync(target, text, { flag: 'wx', mode: 0o600 })
     else {
       const from = fs.openSync(original, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW)
       try {
