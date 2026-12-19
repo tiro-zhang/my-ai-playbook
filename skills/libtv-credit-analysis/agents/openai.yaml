@@ -1,0 +1,4 @@
+interface:
+  display_name: "LibTV 积分分析"
+  short_description: "核对 LiblibAI 账单，按项目与镜头分析积分、成本和异常价差"
+  default_prompt: "使用 $libtv-credit-analysis 核对本次 LibTV 消耗与返还，按项目、镜头和模型列出成本占比，解释主要价差。"

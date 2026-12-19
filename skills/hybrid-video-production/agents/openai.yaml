@@ -1,0 +1,4 @@
+interface:
+  display_name: "混合式视频制作"
+  short_description: "为视频实验逐镜选择插画运镜、程序化动画或 AI 视频，对比成本与表现"
+  default_prompt: "使用 $hybrid-video-production 为当前测试项目规划镜头，列出制作方式、可复用素材、预算和验收标准。"
