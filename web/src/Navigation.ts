@@ -5,9 +5,22 @@ import { destination, slug } from '../shared/markdown.mjs'
 
 type Place = { path: string; anchor?: string; top: number }
 type Trail = { past: Place[]; current?: Place; future: Place[]; selected?: string }
-type View = { scope: Scope; trail: Trail; full: boolean }
+export type PluginPlace = {
+  library?: string
+  id?: string
+  query: string
+  category: string
+  selected?: string
+  fromList?: boolean
+  file?: string
+  raw?: boolean
+  top?: number
+  fileTop?: number
+}
+const pluginList = (library?: string): PluginPlace => ({ library, query: '', category: '' })
+type View = { scope: Scope; trail: Trail; full: boolean; plugin?: PluginPlace }
 type Snapshot = View & { top: number; scroll: number; grid: boolean }
-type Location = View & { prior?: Snapshot }
+type Location = View & { prior?: Snapshot; searchDepth?: number }
 const blank: Trail = { past: [], future: [] }
 const routes = [
   'home',
@@ -26,6 +39,7 @@ const pos = (trail: Trail) =>
   trail.current && { ...trail.current, anchor: undefined, top: paper()?.scrollTop || 0 }
 
 function address(view: View) {
+  if (view.plugin?.id !== undefined) return '#plugins/' + view.plugin.id
   const path = view.trail.current?.path
   return path ? '#read/' + encodeURIComponent(path) : '#' + view.scope.page
 }
@@ -33,6 +47,13 @@ function start(): Location {
   const previous = window.history.state?.playbook as Location | undefined
   if (previous && address(previous) === location.hash) return previous
   const [page, path] = location.hash.slice(1).split('/')
+  if (page === 'plugins') {
+    const id =
+      location.hash === '#plugins'
+        ? undefined
+        : (location.hash.match(/^#plugins\/([a-f0-9]{64})$/)?.[1] ?? 'invalid')
+    return { scope: initial(page), plugin: { ...pluginList(), id }, trail: blank, full: false }
+  }
   if (page === 'read' && path) {
     try {
       const item = decodeURIComponent(path)
@@ -48,11 +69,12 @@ function start(): Location {
 
 export function useNavigation(
   byPath: Map<string, Note>,
-  ready: boolean,
+  library: string | undefined,
   remember: (path: string) => void,
   notify: (text: string) => void,
 ) {
   const [view, setView] = useState<Location>(start)
+  const ready = !!library
   const [grid, setGrid] = useState(() => {
     try {
       return localStorage.view === 'grid'
@@ -63,6 +85,12 @@ export function useNavigation(
   const search = useRef<HTMLInputElement>(null)
   const { scope, trail, full, prior } = view
   const { page } = scope
+  // Discard history from a different library before resolving any snapshot.
+  const plugin =
+    view.plugin &&
+    (view.plugin.library && view.plugin.library !== library
+      ? pluginList(library)
+      : { ...view.plugin, library })
   const current = trail.current
   const active = current && byPath.get(current.path)
   const restore = useRef<Snapshot | undefined>(undefined)
@@ -71,6 +99,11 @@ export function useNavigation(
   function snapshot(): Snapshot {
     return {
       scope,
+      plugin: plugin && {
+        ...plugin,
+        top: window.scrollY,
+        fileTop: document.querySelector('.plugin-page .source-text > [tabindex]')?.scrollTop,
+      },
       trail: { ...trail, current: pos(trail) },
       full,
       grid,
@@ -85,7 +118,10 @@ export function useNavigation(
   }
   function navigate(next: Location, push = true) {
     if (push && address(view) !== address(next)) {
-      writeHistory({ ...snapshot(), prior })
+      const leaving = snapshot()
+      if (leaving.plugin && next.plugin?.fromList) leaving.plugin.selected = next.plugin.id
+      writeHistory({ ...leaving, prior, searchDepth: view.searchDepth })
+      if (next.prior?.plugin) next.searchDepth = (view.searchDepth || 0) + 1
       writeHistory(next, true)
     }
     setView(next)
@@ -93,13 +129,43 @@ export function useNavigation(
   function go(dest: string, state = '', filters?: Scope['filters']) {
     const next = initial(dest, state)
     if (filters) next.filters = filters
-    navigate({ scope: next, trail: blank, full: false })
+    navigate({
+      scope: next,
+      trail: blank,
+      full: false,
+      plugin: dest === 'plugins' ? pluginList(library) : undefined,
+    })
     window.scrollTo(0, 0)
     listing()?.scrollTo(0, 0)
   }
   function update(next: Scope) {
+    if (plugin) {
+      navigate({ scope: { ...next, page: 'all' }, trail: blank, full: false })
+      window.scrollTo(0, 0)
+      return
+    }
     setView({ ...view, scope: next })
     listing()?.scrollTo(0, 0)
+  }
+  function openPlugin(id: string) {
+    navigate({
+      scope: initial('plugins'),
+      trail: blank,
+      full: false,
+      plugin: { ...pluginList(library), id, fromList: true },
+    })
+    window.scrollTo(0, 0)
+  }
+  function updatePlugin(next: PluginPlace) {
+    setView({ ...view, plugin: next })
+  }
+  function backToPlugins() {
+    if (plugin?.fromList) return window.history.back()
+    navigate(
+      { scope: initial('plugins'), trail: blank, full: false, plugin: pluginList(library) },
+      false,
+    )
+    window.scrollTo(0, 0)
   }
   function chooseGrid(next: boolean) {
     setGrid(next)
@@ -122,6 +188,7 @@ export function useNavigation(
   }
   function exit() {
     if (!prior) return go('home')
+    if (prior.plugin && view.searchDepth) return window.history.go(-view.searchDepth)
     restore.current = prior
     setGrid(prior.grid)
     navigate({ scope: prior.scope, trail: prior.trail, full: prior.full }, false)
@@ -136,7 +203,9 @@ export function useNavigation(
       future: [],
       selected: linked ? trail.selected : n.path,
     }
-    navigate({ ...view, trail: next })
+    navigate(
+      plugin ? { scope: initial('all'), trail: next, full: false } : { ...view, trail: next },
+    )
     if (!current) window.scrollTo(0, 0)
   }
   function follow(href: string) {
@@ -196,8 +265,13 @@ export function useNavigation(
     return () => window.removeEventListener('popstate', pop)
   }, [])
   useLayoutEffect(() => {
-    if (ready) writeHistory(view)
-  }, [view, ready])
+    if (!ready) return
+    if (view.plugin && view.plugin.library !== library) {
+      setView({ ...view, plugin })
+      return
+    }
+    writeHistory(view)
+  }, [view, library])
   useLayoutEffect(() => {
     if (!ready) return
     const previous = restore.current
@@ -219,6 +293,10 @@ export function useNavigation(
   }, [current, page, ready])
   return {
     scope,
+    plugin,
+    openPlugin,
+    updatePlugin,
+    backToPlugins,
     trail,
     full,
     current,

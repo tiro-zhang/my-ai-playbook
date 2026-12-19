@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   api,
   types,
+  kinds,
   kind,
   promptText,
   type Data,
@@ -12,7 +13,7 @@ import {
   type Management,
 } from './model'
 import { Dashboard, Templates, type Actions } from './Dashboard'
-import { AssetIndex, Results, hasFilters } from './Discovery'
+import { AssetIndex, Results, SidebarToggle, hasFilters } from './Discovery'
 import { initial, matchNotes } from './Lookup'
 import { Reader, Handoff, Dialog } from './Reader'
 import { Editor, type Edit } from './Editor'
@@ -24,7 +25,7 @@ import { useProgress, snippet } from './Reuse'
 import { Stats } from './Stats'
 import { SkillTools } from './SkillTools'
 import './skill-tools.css'
-import { Plugins } from './Plugins'
+import { Plugins, ScanPlugins } from './Plugins'
 import { SkillCollection } from './SkillCollection'
 import { SkillSync } from './SkillSync'
 import { TrashDialog } from './TrashDialog'
@@ -54,7 +55,7 @@ type Modal =
   | ({ mode: 'edit' } & Edit)
   | { mode: 'request' | 'fill'; note: Note }
   | { mode: 'choose'; original?: Note }
-  | { mode: 'settings' | 'stats' }
+  | { mode: 'settings' | 'stats' | 'index' }
 type Visit = { path: string; time: number; generation?: number }
 const visits = (id: string): Visit[] => {
   try {
@@ -76,7 +77,16 @@ function App() {
   const [message, setMessage] = useState('')
   const [recentTab, setRecentTab] = useState('最近浏览')
   const [width, setWidth] = useState(320)
-  const [sidebar, setSidebar] = useState(false)
+  const [sidebar, setSidebar] = useState(true)
+  const [pluginRefresh, setPluginRefresh] = useState(0)
+  const [wide, setWide] = useState(() => window.innerWidth >= 1021)
+  useEffect(() => {
+    function resize() {
+      setWide(window.innerWidth >= 1021)
+    }
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
   const timer = useRef(0)
   const request = useRef(0)
   const notes = data?.notes || []
@@ -88,10 +98,16 @@ function App() {
   )
   const organized = new Set(notes.flatMap((n) => n.info.sources).filter((p) => byPath.has(p)))
   const pending = notes.filter((n) => kind(n) === 'inbox' && !organized.has(n.path))
-  const nav = useNavigation(byPath, !!data, remember, notify)
+  const nav = useNavigation(byPath, data?.libraryId, remember, notify)
   const { scope, trail, current, active, grid, open, follow, full, expand, closeReader, travel } =
     nav
   const { page } = scope
+  useEffect(() => {
+    if (modal?.mode !== 'scanPlugins') return
+    const leaveScan = () => setModal(undefined)
+    window.addEventListener('popstate', leaveScan)
+    return () => window.removeEventListener('popstate', leaveScan)
+  }, [modal])
   const progress = useProgress(data?.libraryId || '', notify)
   const capture = useCapture({
     load,
@@ -153,6 +169,7 @@ function App() {
     setModal({ mode: 'choose', original })
   }
   function refresh() {
+    if (nav.plugin) setPluginRefresh((n) => n + 1)
     void load().then((d) => {
       if (d) notify('已刷新资料库')
     })
@@ -238,6 +255,13 @@ function App() {
   const onHome = page === 'home' && !current
   const scoped = page === 'templates' ? initial('all') : scope
   const results = onHome && !hasFilters(scope) ? [] : matchNotes(notes, scoped, actions, paths)
+  const libraryPage = scoped.page === 'all' || kinds.some((k) => k === scoped.page) || !!nav.plugin
+  const showIndex = libraryPage && sidebar && wide && !full
+  const indexControls = {
+    sidebar: showIndex || modal?.mode === 'index',
+    toggleSidebar: () => (wide ? setSidebar(!sidebar) : setModal({ mode: 'index' })),
+  }
+  const plugins = () => go('plugins')
   async function saved(path: string, warning?: string) {
     setModal(undefined)
     const d = await load()
@@ -281,8 +305,8 @@ function App() {
       quick={capture.expand}
       embedded={onHome}
       reading={!!current}
-      sidebar={sidebar}
-      toggleSidebar={() => setSidebar(!sidebar)}
+      {...indexControls}
+      plugins={plugins}
     />
   )
   return (
@@ -357,11 +381,36 @@ function App() {
           </div>
         ) : (
           <div
-            className={current ? 'desk split ' + (full ? 'full' : '') : 'frame secondary-layout'}
+            className={
+              current
+                ? 'desk split ' + (full ? 'full' : '')
+                : libraryPage
+                  ? 'library-layout secondary-layout'
+                  : 'frame secondary-layout'
+            }
           >
-            {current && sidebar && <AssetIndex notes={notes} scope={scoped} update={nav.update} />}
-            <section key={page} className="listing" style={current ? { width } : undefined}>
-              {resultsView}
+            {showIndex && (
+              <AssetIndex notes={notes} scope={scoped} update={nav.update} plugins={plugins} />
+            )}
+            <section
+              key={libraryPage ? 'all' : page}
+              className="listing"
+              style={current ? { width } : undefined}
+            >
+              {nav.plugin ? (
+                <Plugins
+                  key={data.libraryId + ':' + (nav.plugin.id ?? '')}
+                  place={nav.plugin}
+                  update={nav.updatePlugin}
+                  open={nav.openPlugin}
+                  back={nav.backToPlugins}
+                  sidebar={<SidebarToggle {...indexControls} />}
+                  refresh={load}
+                  revision={pluginRefresh}
+                />
+              ) : (
+                resultsView
+              )}
             </section>
             {current && (
               <>
@@ -424,9 +473,25 @@ function App() {
           </div>
         </footer>
       )}
-      {(modal?.mode === 'plugins' || modal?.mode === 'scanPlugins') && (
-        <Plugins close={close} refresh={load} scan={modal.mode === 'scanPlugins'} />
+      {modal?.mode === 'index' && (
+        <Dialog close={close}>
+          <AssetIndex
+            plugins={plugins}
+            notes={notes}
+            scope={scoped}
+            update={(s) => {
+              nav.update(s)
+              setModal(undefined)
+            }}
+          />
+          <div className="dialog-foot">
+            <button className="secondary" onClick={close}>
+              返回列表
+            </button>
+          </div>
+        </Dialog>
       )}
+      {modal?.mode === 'scanPlugins' && <ScanPlugins close={close} done={plugins} />}
       {modal?.mode === 'collection' && <SkillCollection close={close} refresh={load} />}
       {modal?.mode === 'tools' && <SkillTools close={close} />}
       {(modal?.mode === 'import' || modal?.mode === 'export' || modal?.mode === 'multi') && (

@@ -1,3 +1,105 @@
+/* A single set of category controls serves both the sidebar and the narrow dialog. */
+.library-layout {
+  display: flex;
+  align-items: flex-start;
+  max-width: 1392px;
+  margin: 0 auto;
+  padding: 0 28px;
+  min-height: calc(100dvh - 176px);
+  gap: 36px;
+}
+.library-layout .listing {
+  flex: 1;
+  min-width: 0;
+  padding-top: 10px;
+}
+.library-layout .result-set {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.asset-index {
+  display: block;
+  flex: 0 0 210px;
+  padding: 27px 16px 26px 0;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.library-layout .asset-index {
+  position: sticky;
+  top: 0;
+  max-height: calc(100dvh - 12px);
+}
+.desk .asset-index {
+  background: var(--faint);
+  flex-basis: 192px;
+  padding: 20px 10px;
+}
+.desk:has(.asset-index) .listing {
+  max-width: calc(100% - 609px);
+}
+dialog .asset-index {
+  padding: 0;
+  border: 0;
+  max-height: 68dvh;
+}
+.asset-index h2 {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 8px 9px;
+  line-height: 26px;
+}
+.asset-index h2:not(:first-child) {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.asset-index button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 39px;
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  line-height: 1.45;
+}
+.asset-index button > span:not(.kind),
+.scene-rail button > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.asset-index button:hover,
+.asset-index button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--soft);
+}
+.asset-index button[aria-pressed='true'] {
+  font-weight: 650;
+}
+.asset-index .kind i {
+  height: 25px;
+  width: 25px;
+}
+.asset-index button svg {
+  height: 16px;
+  width: 16px;
+  flex: none;
+}
+.asset-index button > svg {
+  margin-inline: 4px;
+}
+.asset-index small,
+.scene-rail small {
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.category-toggle-label {
+  display: none;
+}
 .asset-tools .action-menu > button svg:last-child,
 .skill-shortcuts .action-menu > button svg:last-child {
   width: 13px;
@@ -47,4 +149,48 @@
 }
 .action-menu .menu-options button > svg:nth-child(2) {
   margin-left: auto;
+}
+@media (max-width: 1020px) {
+  .catalog-heading .toggle-index {
+    width: auto;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .category-toggle-label {
+    display: inline;
+  }
+  .desk .toggle-index .category-toggle-label {
+    display: none;
+  }
+  .library-layout {
+    padding: 0 20px;
+  }
+}
+@media (max-width: 720px) {
+  .library-layout {
+    padding: 0 14px;
+  }
+  .library-layout .listing {
+    padding-top: 0;
+  }
+  .library-layout .catalog-heading {
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .library-layout .catalog-heading > div {
+    width: 100%;
+  }
+  .library-layout .catalog-heading > div:first-child {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 1020px) {
+  .library-layout > .asset-index,
+  .desk > .asset-index {
+    display: none;
+  }
+  .desk:has(.asset-index) .listing {
+    max-width: calc(100% - 417px);
+  }
 }

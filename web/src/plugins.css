@@ -146,3 +146,115 @@
     max-width: 50%;
   }
 }
+
+.asset-index button[aria-current='page'] {
+  color: var(--blue);
+  background: var(--soft);
+  font-weight: 650;
+}
+.plugin-page {
+  margin: 23px auto 0;
+  max-width: 1080px;
+}
+.plugin-page .plugin-finder {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 46px;
+}
+.plugin-page .plugin-finder input:not([type='checkbox']) {
+  border: 0;
+  padding: 0;
+  font-size: 16px;
+}
+.plugin-list button.plugin-card {
+  display: flex;
+  gap: 20px;
+}
+.plugin-list .plugin-meta {
+  flex: 1;
+}
+.plugin-symbol {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--blue);
+  background: var(--light-blue);
+  align-self: flex-start;
+  border-radius: 12px;
+}
+.plugin-list .plugin-desc {
+  color: var(--ink2);
+  margin-top: 6px;
+}
+.plugin-list .plugin-card > svg {
+  color: var(--muted);
+}
+.plugin-page .plugin-card .collection-tags {
+  margin-bottom: 8px;
+}
+.plugin-page .collection-info {
+  line-height: 1.6;
+}
+.plugin-page .source-grid {
+  margin-block: 24px;
+}
+.plugin-page .source-list button {
+  border-radius: 8px;
+}
+.plugin-page .source-text > pre,
+.plugin-page .collection-reader,
+.plugin-page .source-list {
+  max-height: 60dvh;
+}
+.plugin-page .collection-reader {
+  padding: 14px 22px;
+  background: white;
+}
+.plugin-page .source-text > strong {
+  overflow-wrap: anywhere;
+}
+.plugin-page .catalog-heading {
+  gap: 12px;
+}
+.plugin-page .plugin-actions {
+  flex-wrap: wrap;
+}
+.plugin-page .collection-bar select {
+  min-height: 46px;
+}
+@media (max-width: 720px) {
+  .plugin-page .source-list {
+    max-height: 160px;
+  }
+  .plugin-page .collection-reader {
+    padding: 8px 12px;
+  }
+  .plugin-page .plugin-actions {
+    justify-content: space-between;
+  }
+  .plugin-page .plugin-actions button {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+  .plugin-list button.plugin-card {
+    padding: 14px;
+    gap: 8px;
+  }
+  .plugin-list .plugin-symbol {
+    display: none;
+  }
+  .plugin-list .collection-bar .plugin-finder {
+    flex: 1 1 100%;
+  }
+  .plugin-list .collection-bar select {
+    min-width: 110px;
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+  .plugin-page .plugin-list .catalog-heading > .flex {
+    width: auto;
+    flex-direction: row;
+    gap: 12px;
+  }
+}

@@ -110,7 +110,7 @@ export type Management =
   | { mode: 'scanRules' | 'markdown' }
   | { mode: 'compose'; note?: Note; full?: boolean }
   | { mode: 'import' | 'export' | 'multi' | 'tools' | 'trash' | 'collection' }
-  | { mode: 'plugins' | 'scanPlugins' }
+  | { mode: 'scanPlugins' }
   | { mode: 'delete'; paths: string[] }
   | { mode: 'files'; note: Note }
 export type DraftSummary = DraftRef & { title: string; updated: number; category: Kind }
@@ -122,12 +122,13 @@ export function formatDay(ms: number) {
     String(d.getDate()).padStart(2, '0'),
   ].join('-')
 }
-export async function api<T>(route: string, payload?: unknown): Promise<T> {
+export async function api<T>(route: string, payload?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(
     '/api/' + route,
     payload
       ? {
           method: 'POST',
+          signal,
           headers: { 'Content-Type': payload instanceof File ? payload.type : 'application/json' },
           body: payload instanceof File ? payload : JSON.stringify(payload),
         }

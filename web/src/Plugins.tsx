@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { PluginPlace } from './Navigation'
 import {
   ArrowLeft,
   ChevronRight,
@@ -214,7 +215,15 @@ function Selection({
   )
 }
 
-function ScanPlugins({ done, close }: { done: () => void; close: () => void }) {
+export function ScanPlugins({
+  done,
+  close,
+  refresh = nothing,
+}: {
+  done: () => void
+  close: () => void
+  refresh?: PanelProps['refresh']
+}) {
   const [tools, setTools] = useState<string[]>(['codex'])
   const [custom, setCustom] = useState(''),
     [url, setURL] = useState('')
@@ -223,15 +232,23 @@ function ScanPlugins({ done, close }: { done: () => void; close: () => void }) {
   const [ids, setIds] = useState<string[]>([])
   const { run, busy, error, reset, plan, commit, preview, results } = usePlan<Review>(
     'plugins',
-    nothing,
+    refresh,
   )
-  useEffect(
-    () => () => {
-      if (data) void request('release', { ticket: data.ticket }).catch(() => {})
-    },
-    [data],
-  )
+  const ticket = useRef('')
+  const active = useRef(true)
+  function release() {
+    if (ticket.current) void request('release', { ticket: ticket.current }).catch(() => {})
+    ticket.current = ''
+  }
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+      release()
+    }
+  }, [])
   const clear = () => {
+    release()
     reset()
     setData(undefined)
     setIds([])
@@ -353,11 +370,17 @@ function ScanPlugins({ done, close }: { done: () => void; close: () => void }) {
               disabled={busy || !(tools.length || custom.trim() || url.trim())}
               onClick={() => {
                 clear()
-                void run(async () =>
-                  setData(
-                    await request<Scan>('scan', { tools, custom: custom.trim(), url: url.trim() }),
-                  ),
-                )
+                void run(async () => {
+                  const scan = await request<Scan>('scan', {
+                    tools,
+                    custom: custom.trim(),
+                    url: url.trim(),
+                  })
+                  ticket.current = scan.ticket
+                  // A browser Back can unmount the panel before the server returns its ticket.
+                  if (!active.current) return release()
+                  setData(scan)
+                })
               }}
             >
               <ScanLine />
@@ -613,52 +636,82 @@ function Extract({
   )
 }
 
+type PageProps = {
+  place: PluginPlace
+  update: (place: PluginPlace) => void
+  open: (id: string) => void
+  back: () => void
+  refresh: PanelProps['refresh']
+  sidebar: ReactNode
+  revision: number
+}
+
 function Detail({
   item,
   back,
   refresh,
-}: {
-  item: Saved
-  back: () => void
-  refresh: PanelProps['refresh']
-}) {
+  place,
+  update,
+  sidebar,
+}: Omit<PageProps, 'open' | 'revision'> & { item: Saved }) {
   const [mode, setMode] = useState<'install' | 'extract'>()
   const [category, setCategory] = useState(item.category),
     [tags, setTags] = useState(item.tags.join('，')),
     [note, setNote] = useState(item.note)
   const [revision, setRevision] = useState(item.revision),
     [saved, setSaved] = useState(false)
-  const [file, setFile] = useState<Source>(),
-    [raw, setRaw] = useState(false)
-  const { run, error, busy } = usePlan<Review>('plugins', nothing)
-  const read = (path?: string) =>
-    run(async () => {
-      setFile(await request<Source>('read', { id: item.id, path }))
-      setRaw(false)
-    })
+  const [source, setSource] = useState<Source>()
+  const [loading, setLoading] = useState(true)
+  const [failure, setFailure] = useState('')
+  const [attempt, retry] = useState(0)
+  const { run, error, busy: saving } = usePlan<Review>('plugins', nothing)
+  const raw = !!place.raw
+  const setRaw = (raw: boolean) => update({ ...place, raw, fileTop: 0 })
+  const read = (path?: string) => {
+    if (path === place.file && !failure) return
+    setLoading(true)
+    setFailure('')
+    update({ ...place, file: path, raw: false, top: undefined, fileTop: 0 })
+    if (path === place.file) retry((n) => n + 1)
+  }
+  const file = !loading && !failure ? source : undefined
+  const busy = saving || loading
   useEffect(() => {
-    void read()
-  }, [])
-  if (mode === 'extract')
-    return <Extract item={item} refresh={refresh} back={() => setMode(undefined)} />
-  if (mode === 'install') return <Install item={item} back={() => setMode(undefined)} />
+    const controller = new AbortController()
+    api<Source>('plugins/read', { id: item.id, path: place.file }, controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) setSource(next)
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setFailure(e.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [item.id, place.file, attempt])
+
+  useLayoutEffect(() => {
+    if (!file) return
+    const viewer = document.querySelector('.plugin-page .source-text > [tabindex]')
+    if (viewer) viewer.scrollTop = place.fileTop ?? 0
+    if (place.top !== undefined) window.scrollTo(0, place.top)
+  }, [file])
   const markdown =
     file && file.text !== null && file.file.size <= 1048576 && /\.md$/i.test(file.file.path)
   return (
-    <Frame
-      name={title(item)}
-      hint={origin(item)}
-      close={back}
-      busy={busy}
-      error={error}
-      footer={
-        <>
-          <Back go={back} busy={busy}>
+    <>
+      <div className="catalog-heading">
+        <div className="flex">
+          {sidebar}
+          <Back go={back} busy={saving}>
             返回插件库
           </Back>
+        </div>
+        <div className="flex plugin-actions">
           <button
             className="secondary"
-            disabled={!file || busy || !item.skills.length}
+            disabled={!file || busy || !item.skills.some((s) => !s.error)}
             onClick={() => setMode('extract')}
           >
             <PackageOpen />
@@ -668,10 +721,26 @@ function Detail({
             <Download />
             安装与同步
           </button>
-        </>
-      }
-    >
+        </div>
+      </div>
+      <h1 tabIndex={-1}>{title(item)}</h1>
+      <p className="collection-info">{origin(item)}</p>
       <p>{item.description}</p>
+      {error && <Warning>{error}</Warning>}
+      {busy && <p role="status">{saving ? '正在保存…' : '正在读取插件…'}</p>}
+      {failure && (
+        <Warning>
+          文件不可用 · {failure}
+          <button className="link" onClick={() => read(place.file)}>
+            重试
+          </button>
+          {place.file && (
+            <button className="link" onClick={() => read()}>
+              打开入口文件
+            </button>
+          )}
+        </Warning>
+      )}
       <p className="collection-info">
         收录于 {new Date(item.saved).toLocaleString()} · {item.count} 个文件 · {bytes(item.size)} ·
         快照 {item.digest.slice(0, 12)}
@@ -743,25 +812,31 @@ function Detail({
           <summary>包含的 Skill（{item.skills.length}）</summary>
           <div className="collection-tags">
             {item.skills.map((s) => (
-              <button disabled={busy} key={s.path} onClick={() => read(s.path)}>
+              <button
+                disabled={busy || s.path === file?.file.path}
+                key={s.path}
+                onClick={() => read(s.path)}
+              >
                 {s.name}
               </button>
             ))}
           </div>
         </details>
       )}
-      {file && (
+      {source && (
         <div className="source-grid">
           <div className="source-list">
             <strong>文件目录</strong>
-            {file.entries
+            {source.entries
               .filter((e) => e.type === 'file')
               .map((e) => (
                 <button
                   key={e.path}
-                  aria-pressed={file.file.path === e.path}
-                  disabled={busy}
-                  onClick={() => read(e.path)}
+                  aria-pressed={file?.file.path === e.path}
+                  disabled={saving}
+                  onClick={() => {
+                    if (file?.file.path !== e.path) read(e.path)
+                  }}
                 >
                   <FileCode2 />
                   {e.path}
@@ -769,106 +844,133 @@ function Detail({
                 </button>
               ))}
           </div>
-          <div className="source-text">
-            <strong>
-              {file.file.path} · {bytes(file.file.size)}
-            </strong>
-            {markdown && (
-              <div className="pack-tabs">
-                <button aria-pressed={!raw} onClick={() => setRaw(false)}>
-                  正文
-                </button>
-                <button aria-pressed={raw} onClick={() => setRaw(true)}>
-                  源码
-                </button>
-              </div>
-            )}
-            {markdown && !raw ? (
-              <div className="collection-reader" tabIndex={0}>
-                <Preview isolated path={file.file.path} content={file.text!} />
-              </div>
-            ) : (
-              <pre tabIndex={0}>{file.text ?? '二进制文件 · SHA-256 ' + file.file.hash}</pre>
-            )}
-          </div>
+          {file && (
+            <div className="source-text">
+              <strong>
+                {file.file.path} · {bytes(file.file.size)}
+              </strong>
+              {markdown && (
+                <div className="pack-tabs">
+                  <button aria-pressed={!raw} onClick={() => setRaw(false)}>
+                    正文
+                  </button>
+                  <button aria-pressed={raw} onClick={() => setRaw(true)}>
+                    源码
+                  </button>
+                </div>
+              )}
+              {markdown && !raw ? (
+                <div className="collection-reader" tabIndex={0}>
+                  <Preview isolated path={file.file.path} content={file.text!} />
+                </div>
+              ) : (
+                <pre tabIndex={0}>{file.text ?? '二进制文件 · SHA-256 ' + file.file.hash}</pre>
+              )}
+            </div>
+          )}
         </div>
       )}
-    </Frame>
+      {mode === 'extract' && (
+        <Extract item={item} refresh={refresh} back={() => setMode(undefined)} />
+      )}
+      {mode === 'install' && <Install item={item} back={() => setMode(undefined)} />}
+    </>
   )
 }
 
-export function Plugins({ close, refresh, scan }: PanelProps & { scan: boolean }) {
-  const [scanning, setScanning] = useState(scan),
-    [item, setItem] = useState<Saved>()
-  const [data, setData] = useState<Listing>(),
-    [q, setQuery] = useState(''),
-    [category, setCategory] = useState('')
-  const { run, busy, error } = usePlan<Review>('plugins', nothing)
-  function load() {
-    void run(async () => setData(await request<Listing>('list', {})))
+function PluginList({
+  data,
+  place,
+  update,
+  open,
+  sidebar,
+  reload,
+}: Pick<PageProps, 'place' | 'update' | 'open' | 'sidebar'> & {
+  data: Listing
+  reload: () => void
+}) {
+  const [scanning, setScanning] = useState(false)
+  const { query, category, selected } = place
+  const categories = new Set(data.items.map((x) => x.category).filter(Boolean))
+  if (category) categories.add(category)
+  const rows = data.items.filter(
+    (x) =>
+      (!category || x.category === category) && matches(query, x, [x.category, ...x.tags, x.note]),
+  )
+  const filter = (query: string, category: string) => {
+    setBeforeScan(undefined)
+    update({ library: place.library, query, category })
   }
-  useEffect(() => {
-    if (!scanning && !item) load()
-  }, [scanning, item])
-  if (scanning)
-    return (
-      <ScanPlugins
-        close={close}
-        done={() => {
-          setScanning(false)
-          setCategory('')
-          setQuery('')
-        }}
-      />
+  const [beforeScan, setBeforeScan] = useState<Set<string>>()
+  const hiddenNew =
+    beforeScan && data.items.some((item) => !beforeScan.has(item.id) && !rows.includes(item))
+  const missing = selected && !rows.some((x) => x.id === selected)
+  const root = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = root.current!
+    const target = Array.from(node.querySelectorAll<HTMLButtonElement>('[data-plugin]')).find(
+      (x) => x.dataset.plugin === selected,
     )
-  if (item) return <Detail item={item} refresh={refresh} back={() => setItem(undefined)} />
-  const all = data?.items ?? []
-  const categories = [...new Set(all.map((x) => x.category).filter(Boolean))]
-  const rows = all.filter(
-    (x) => (!category || x.category === category) && matches(q, x, [x.category, ...x.tags, x.note]),
+    window.scrollTo(0, place.top ?? 0)
+    ;(target ?? node.querySelector('h1'))?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [])
+  const reset = (
+    <button className="link" onClick={() => filter('', '')}>
+      清除筛选
+    </button>
   )
   return (
-    <Frame
-      name="插件库"
-      hint="按版本保留完整插件，离线阅读、提取 Skill 或安装到兼容工具。"
-      close={close}
-      busy={busy}
-      error={error}
-    >
-      <div className="collection-bar">
-        <input
-          aria-label="搜索插件"
-          placeholder="搜索插件、Skill、来源、标签或备注"
-          value={q}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <select
-          aria-label="按分类筛选"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">全部分类</option>
-          {categories.map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </select>
-        <button className="primary" disabled={busy} onClick={() => setScanning(true)}>
+    <div ref={root} className="plugin-list">
+      <div className="catalog-heading">
+        <div className="flex">
+          {sidebar}
+          <h1 tabIndex={-1}>插件库</h1>
+        </div>
+        <button className="primary" onClick={() => setScanning(true)}>
           <ScanLine />
           扫描插件
         </button>
       </div>
-      {data?.errors.map((e, i) => (
-        <Warning key={i}>{e}</Warning>
-      ))}
-      {!!rows.length && <p className="manage-sub">{rows.length} 份快照 · 按收录时间排列</p>}
+      <div className="collection-bar">
+        <label className="finder plugin-finder">
+          <Search />
+          <input
+            aria-label="搜索插件"
+            placeholder="搜索插件、Skill、来源、标签或备注"
+            value={query}
+            onChange={(e) => filter(e.target.value, category)}
+          />
+        </label>
+        <select
+          aria-label="按分类筛选"
+          value={category}
+          onChange={(e) => filter(query, e.target.value)}
+        >
+          <option value="">全部分类</option>
+          {Array.from(categories).map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+      </div>
+      {missing && <p role="status">原快照已不在当前结果中</p>}
+      {hiddenNew && <p role="status">部分新增快照已被当前条件隐藏 {rows.length > 0 && reset}</p>}
+      {!!rows.length && (
+        <p className="manage-sub" role="status">
+          {rows.length} 份快照 · 按收录时间排列
+        </p>
+      )}
       {rows.map((x) => (
         <button
-          key={x.id}
           className="collection-item plugin-card"
-          disabled={busy}
-          onClick={() => setItem(x)}
+          data-plugin={x.id}
+          key={x.id}
+          onClick={() => open(x.id)}
         >
-          <span>
+          <span className="plugin-symbol">
+            <Puzzle />
+          </span>
+          <span className="plugin-meta">
             <Summary item={x} />
             <small>
               {[x.category, ...x.tags].filter(Boolean).join(' · ')}{' '}
@@ -878,21 +980,13 @@ export function Plugins({ close, refresh, scan }: PanelProps & { scan: boolean }
           <ChevronRight />
         </button>
       ))}
-      {!rows.length && !busy && (
+      {!rows.length && (
         <div className="collection-empty">
-          {all.length ? (
+          {data.items.length ? (
             <>
               <Search />
               <strong>没有匹配的插件</strong>
-              <button
-                className="link"
-                onClick={() => {
-                  setQuery('')
-                  setCategory('')
-                }}
-              >
-                清除筛选
-              </button>
+              {reset}
             </>
           ) : (
             <>
@@ -902,6 +996,80 @@ export function Plugins({ close, refresh, scan }: PanelProps & { scan: boolean }
           )}
         </div>
       )}
-    </Frame>
+      {scanning && (
+        <ScanPlugins
+          close={() => setScanning(false)}
+          done={() => setScanning(false)}
+          refresh={async () => {
+            setBeforeScan(new Set(data.items.map((x) => x.id)))
+            reload()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+export function Plugins(props: PageProps) {
+  const { place, revision, back, sidebar } = props
+  const [data, setData] = useState<Listing>()
+  const [error, setError] = useState('')
+  const [attempt, retry] = useState(0)
+  const reload = () => retry((n) => n + 1)
+  const detail = place.id !== undefined
+  useEffect(() => {
+    const controller = new AbortController()
+    setError('')
+    api<Listing>('plugins/list', {}, controller.signal)
+      .then((listing) => {
+        if (!controller.signal.aborted) setData(listing)
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message)
+      })
+    return () => controller.abort()
+  }, [revision, attempt])
+  const item = data?.items.find((x) => x.id === place.id)
+  const unavailable =
+    !!error || (data && (detail ? !item : !data.items.length && data.errors.length > 0))
+  useLayoutEffect(() => {
+    if (detail || unavailable)
+      document.querySelector<HTMLElement>('.plugin-page h1')?.focus({ preventScroll: true })
+  }, [detail, item?.id, unavailable])
+  return (
+    <div className="plugin-page plugins collection">
+      {(!data || unavailable) && (
+        <div className="catalog-heading">
+          <div className="flex">
+            {sidebar}
+            <h1 tabIndex={-1}>插件库</h1>
+          </div>
+          {detail && (
+            <Back go={back} busy={false}>
+              返回插件库
+            </Back>
+          )}
+        </div>
+      )}
+      {!data && !error && <p role="status">正在读取插件…</p>}
+      {data?.errors.map((reason, i) => (
+        <Warning key={i}>{reason}</Warning>
+      ))}
+      {unavailable ? (
+        <Warning>
+          {error || (detail ? '插件快照不可用，请检查该版本是否仍在本机。' : '无法读取插件快照。')}
+          <button className="link" onClick={reload}>
+            重试
+          </button>
+        </Warning>
+      ) : (
+        data &&
+        (item ? (
+          <Detail {...props} item={item} />
+        ) : (
+          <PluginList {...props} data={data} reload={reload} />
+        ))
+      )}
+    </div>
   )
 }

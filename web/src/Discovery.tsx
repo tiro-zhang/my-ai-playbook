@@ -39,10 +39,12 @@ export function AssetIndex({
   notes,
   scope,
   update,
+  plugins,
 }: {
   notes: Note[]
   scope: Scope
   update: (next: Scope) => void
+  plugins: () => void
 }) {
   const active =
     scope.page === 'all' || scope.page === 'home' || scope.page === 'search'
@@ -72,7 +74,41 @@ export function AssetIndex({
           </button>
         )
       })}
+      <h2>扩展管理</h2>
+      <div role="group" aria-label="扩展管理">
+        <button aria-current={scope.page === 'plugins' ? 'page' : undefined} onClick={plugins}>
+          <Puzzle />
+          插件库
+        </button>
+      </div>
+      {scope.page === 'plugins' && (
+        <>
+          <h2>场景</h2>
+          <Scenes side scope={scope} update={update} />
+        </>
+      )}
     </aside>
+  )
+}
+
+export function SidebarToggle({
+  sidebar,
+  toggleSidebar,
+}: {
+  sidebar: boolean
+  toggleSidebar: () => void
+}) {
+  return (
+    <button
+      className="icon toggle-index"
+      aria-label="切换侧栏"
+      aria-expanded={sidebar}
+      title={sidebar ? '收起资产分类' : '展开资产分类'}
+      onClick={toggleSidebar}
+    >
+      <PanelLeft />
+      <span className="category-toggle-label">分类</span>
+    </button>
   )
 }
 
@@ -95,6 +131,7 @@ export function Results({
   reading,
   sidebar,
   toggleSidebar,
+  plugins,
 }: {
   scope: Scope
   update: (s: Scope) => void
@@ -114,6 +151,7 @@ export function Results({
   reading?: boolean
   sidebar: boolean
   toggleSidebar: () => void
+  plugins: () => void
 }) {
   const { query, filters, page } = scope
   const inbox = page === 'inbox'
@@ -156,9 +194,7 @@ export function Results({
   const imports: Choice[] = [
     { label: '扫描插件', Icon: Puzzle, run: () => actions.manage({ mode: 'scanPlugins' }) },
   ]
-  const management: Choice[] = [
-    { label: '插件库', Icon: Puzzle, run: () => actions.manage({ mode: 'plugins' }) },
-  ]
+  const management: Choice[] = [{ label: '插件库', Icon: Puzzle, run: plugins }]
   function toggle(key: Dimension, x: string) {
     const prior = filters[key] || []
     update({
@@ -181,17 +217,7 @@ export function Results({
         <>
           <div className="catalog-heading">
             <div className="flex">
-              {reading && (
-                <button
-                  className="icon toggle-index"
-                  aria-label="切换侧栏"
-                  aria-expanded={sidebar}
-                  title={sidebar ? '收起资产分类' : '展开资产分类'}
-                  onClick={toggleSidebar}
-                >
-                  <PanelLeft />
-                </button>
-              )}
+              {assets && <SidebarToggle sidebar={sidebar} toggleSidebar={toggleSidebar} />}
               <h1 tabIndex={-1}>{heading}</h1>
             </div>
             <div className="flex">

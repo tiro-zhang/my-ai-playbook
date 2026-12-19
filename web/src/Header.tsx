@@ -51,7 +51,9 @@ export function Header({
   refresh,
   find,
 }: HeaderProps) {
-  const active = [...kinds, 'templates', 'history', 'recent', 'search'].some((k) => k === page)
+  const active = [...kinds, 'templates', 'history', 'recent', 'search', 'plugins'].some(
+    (k) => k === page,
+  )
     ? 'all'
     : page
   return (
@@ -198,11 +200,12 @@ export function SearchBox({ scope, update, input, exit, submit, big = false }: F
   )
 }
 
-export function Scenes({ scope, update }: FindProps) {
+export function Scenes({ scope, update, side = false }: FindProps & { side?: boolean }) {
   const selected = scope.filters.scenes || []
   return (
-    <div className="scene-rail" role="group" aria-label="按场景查看">
+    <div className={side ? 'scene-list' : 'scene-rail'} role="group" aria-label="按场景查看">
       {['', ...Object.keys(sceneIcons)].map((scene) => {
+        if (side && !scene) return null
         const Icon = scene ? sceneIcons[scene as keyof typeof sceneIcons] : LayoutGrid
         const on = scene ? selected.includes(scene) : !selected.length
         const scenes = !scene ? [] : on ? selected.filter((x) => x !== scene) : [...selected, scene]
