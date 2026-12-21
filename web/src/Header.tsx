@@ -18,6 +18,7 @@ import { IconButton } from '../ui/common'
 import { Scenes } from './Scenes'
 import { kinds } from './model'
 import { type Scope } from './Lookup'
+import { currentVersion } from './releases'
 
 const nav = [
   { id: 'home', name: '工作台', Icon: Home },
@@ -63,6 +64,15 @@ export function Header({
           <button className="brand" aria-label="AI Playbook 首页" onClick={() => go('home')}>
             <Mark />
             AI Playbook
+          </button>
+          <button
+            className="release-link"
+            aria-label={currentVersion ? currentVersion + ' 升级日志' : '升级日志'}
+            aria-current={page === 'changelog' ? 'page' : undefined}
+            title="查看升级日志"
+            onClick={() => go('changelog')}
+          >
+            <span>{currentVersion ?? '升级日志'}</span>
           </button>
           <button
             className="switcher"

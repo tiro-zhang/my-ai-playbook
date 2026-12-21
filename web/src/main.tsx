@@ -22,6 +22,7 @@ import { Editor, type Edit } from './Editor'
 import { type Stored } from './useDraft'
 import { useNavigation, useResultFocus } from './Navigation'
 import { Header, Hero } from './Header'
+import { Changelog } from './Changelog'
 import { useCapture } from './Capture'
 import { useProgress, snippet } from './Reuse'
 import { Stats } from './Stats'
@@ -44,6 +45,7 @@ import './management.css'
 import './materials.css'
 import './playbook.css'
 import './document-search.css'
+import './changelog.css'
 import { SceneManager, SceneProvider } from './Scenes'
 import { TaskProvider, type TaskView } from './TaskLibrary'
 import { Combinations } from './Combinations'
@@ -356,7 +358,7 @@ function App() {
     visible: source === 'all' || source === 'collection',
   })
   const pool =
-    !personal || (onHome && !hasFilters(scope) && !selection.active)
+    !personal || page === 'changelog' || (onHome && !hasFilters(scope) && !selection.active)
       ? []
       : candidates(notes, scoped, actions, paths).filter(
           (n) => !selection.scene || kind(n) !== 'inbox',
@@ -392,6 +394,7 @@ function App() {
       if (current?.path !== path) open(n, undefined, !!current, false)
       const outside =
         page !== 'home' &&
+        page !== 'changelog' &&
         page !== 'templates' &&
         !matchNotes(d!.notes, scope, actions, paths).includes(n)
       notify(warning || (outside ? '已保存，此条目已移出当前结果' : '已保存到 ' + path))
@@ -472,7 +475,9 @@ function App() {
         </div>
       )}
       <main id="content" tabIndex={-1}>
-        {!data ? (
+        {page === 'changelog' && !current ? (
+          <Changelog />
+        ) : !data ? (
           !error && <div className="frame calm">正在读取资料库…</div>
         ) : onHome ? (
           <>

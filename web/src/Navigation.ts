@@ -64,6 +64,7 @@ type Location = View & {
 const blank: Trail = { past: [], future: [] }
 const routes = [
   'home',
+  'changelog',
   'all',
   'history',
   'recent',
@@ -435,7 +436,9 @@ export function useNavigation(
       trigger: linked ? trail.trigger : undefined,
     }
     navigate(
-      plugin ? { scope: initial('all'), trail: next, full: false } : { ...view, trail: next },
+      plugin || page === 'changelog'
+        ? { scope: initial('all'), trail: next, full: false }
+        : { ...view, trail: next },
     )
     if (!current) window.scrollTo(0, 0)
   }
