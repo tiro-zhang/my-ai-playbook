@@ -187,6 +187,7 @@ test('D5 · 文档类型、二进制、私有路径、1 MiB 和 8 MiB 上限与 
     write(join(dir, file), '秘密标记')
   write(join(dir, 'execute.md'), '秘密标记', 0o755)
   write(join(dir, 'script.txt'), '#!/bin/bash\n秘密标记')
+  write(join(dir, 'script-bom.md'), '\uFEFF#!/bin/bash\n秘密标记')
   write(join(dir, 'binary.txt'), '秘密标记\0\u0001')
   write(join(dir, 'broken.md'), Buffer.of(255, 240, 1))
   const sizes = [2 ** 20, 2 ** 20 + 1, 8 * 2 ** 20, 8 * 2 ** 20 + 1]

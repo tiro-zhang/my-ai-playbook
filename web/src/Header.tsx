@@ -128,7 +128,9 @@ type FindProps = {
   big?: boolean
 }
 function firstResult() {
-  document.querySelector<HTMLButtonElement>('.result-set .entry')?.focus()
+  document
+    .querySelector<HTMLButtonElement>('.result-set .entry,.result-set .snapshot-title')
+    ?.focus()
 }
 export function SearchBox({ scope, update, input, exit, submit, big = false }: FindProps) {
   const { page, query } = scope
@@ -141,7 +143,7 @@ export function SearchBox({ scope, update, input, exit, submit, big = false }: F
       : page === 'favorites'
         ? '搜索收藏的资产'
         : global
-          ? '搜索资产及个人 Skill 包内文档'
+          ? '搜索个人资料、插件能力和开源收藏'
           : '在当前列表内搜索…'
   return (
     <form

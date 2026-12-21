@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Bookmark, ArrowLeft, FolderGit2, FileCode2, Plus, Upload, Search } from 'lucide-react'
 import { api } from './model'
-import { Dialog, Preview } from './Reader'
+import { SnapshotFile } from './SnapshotFile'
+import type { SnapshotTarget } from './SnapshotSearch'
+import { Dialog } from './Reader'
 import {
   Files,
   Results,
@@ -267,12 +269,54 @@ function Collect({ done }: { done: () => void }) {
   )
 }
 
+export type LocatedFile = SourceFile & { item: Saved }
+
+export function CollectionHit({
+  target,
+  initial,
+  close,
+  refresh,
+}: PanelProps & { target: SnapshotTarget; initial?: LocatedFile }) {
+  const [result, setResult] = useState<LocatedFile | undefined>(initial)
+  const [failure, setFailure] = useState('')
+  useEffect(() => {
+    if (initial) return
+    const task = new AbortController()
+    const { id, stamp, version, file } = target
+    void api<LocatedFile>('skill-collection/read', { id, stamp, version, path: file }, task.signal)
+      .then((file) => {
+        if (!task.signal.aborted) setResult(file)
+      })
+      .catch(() => {
+        if (!task.signal.aborted) setFailure('内容已变化，请重新检索')
+      })
+    return () => task.abort()
+  }, [target])
+  if (!result)
+    return (
+      <Dialog close={close}>
+        <h2>开源收藏</h2>
+        {failure ? <Warning>{failure}</Warning> : <p role="status">正在核对收藏…</p>}
+        <button className="link" onClick={close}>
+          返回搜索结果
+        </button>
+      </Dialog>
+    )
+  return (
+    <Detail row={result.item} initial={result} target={target} back={close} refresh={refresh} />
+  )
+}
+
 function Detail({
   row,
+  initial,
+  target,
   back,
   refresh,
 }: {
   row: Saved
+  initial?: SourceFile
+  target?: SnapshotTarget
   back: () => void
   refresh: PanelProps['refresh']
 }) {
@@ -280,7 +324,7 @@ function Detail({
   const [note, setNote] = useState(row.note)
   const [revision, setRevision] = useState(row.revision)
   const [saved, setSaved] = useState(false)
-  const [data, setData] = useState<SourceFile>()
+  const [data, setData] = useState<SourceFile | undefined>(initial)
   const [direction, setDirection] = useState<'import' | 'multi'>()
   const [raw, setRaw] = useState(false)
   const [license, setLicense] = useState(false)
@@ -306,7 +350,7 @@ function Detail({
     })
   }
   useEffect(() => {
-    read('SKILL.md')
+    if (!initial) read('SKILL.md')
   }, [])
   if (direction)
     return (
@@ -328,7 +372,10 @@ function Detail({
             收藏于 {new Date(row.saved).toLocaleString()} · {row.count} 个文件 · {bytes(row.size)} ·{' '}
             {row.notices.join('、') || '许可待核对'}
           </p>
-          <details className="collection-notes">
+          <details
+            className="collection-notes"
+            open={target?.field === '标签' || target?.field === '备注'}
+          >
             <summary>标签与个人备注 {saved && ' · 已保存'}</summary>
             <label>
               标签
@@ -405,41 +452,21 @@ function Detail({
                   ) : null,
                 )}
               </div>
-              <div className="source-text">
-                <strong>
-                  {data.file.path} · {bytes(data.file.size)}
-                </strong>
-                {data.text !== null &&
-                /\.md$/i.test(data.file.path) &&
-                data.file.size <= 1048576 ? (
-                  <>
-                    <div className="pack-tabs">
-                      <button aria-pressed={!raw} onClick={() => setRaw(false)}>
-                        正文
-                      </button>
-                      <button aria-pressed={raw} onClick={() => setRaw(true)}>
-                        源码
-                      </button>
-                    </div>
-                    {raw ? (
-                      <pre tabIndex={0}>{data.text}</pre>
-                    ) : (
-                      <div className="collection-reader" tabIndex={0}>
-                        <Preview isolated path={data.file.path} content={data.text} />
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <pre tabIndex={0}>{data.text ?? '二进制文件 · SHA-256 ' + data.file.hash}</pre>
-                )}
-              </div>
+              <SnapshotFile
+                key={data.file.path}
+                file={data.file}
+                text={data.text}
+                raw={raw}
+                setRaw={setRaw}
+                position={data === initial ? target?.position : undefined}
+              />
             </div>
           )}
         </div>
         <footer className="manage-footer">
           <button className="link" disabled={busy} onClick={back}>
             <ArrowLeft />
-            返回列表
+            {target ? '返回搜索结果' : '返回列表'}
           </button>
           <button
             className="secondary"

@@ -46,8 +46,26 @@ export function searchable(n) {
     场景: n.info.scenes.join(' '),
     工具: n.info.tools.join(' '),
     标签: n.info.tags.join(' '),
-    正文: (n.info.description || '') + '\n' + body(n),
+    描述: n.info.description || '',
+    正文: body(n),
   }
+}
+
+// Rank by the first set of fields that covers every term. A single document
+// must supply all missing terms; repeats never change the score.
+export function entryRank(words, title, description, attributes) {
+  const name = lower(title)
+  const detail = lower(description)
+  const rest = attributes.map(lower)
+  const score = words.filter((w) => name.includes(w)).length
+  const missing = []
+  let tier = 0
+  words.forEach((w, i) => {
+    if (name.includes(w) || detail.includes(w)) return
+    tier = 1
+    if (!rest.some((field) => field.includes(w))) missing.push(i)
+  })
+  return { tier: missing.length ? 2 : tier, score, missing }
 }
 
 export function matchCandidates(scope, { page, query }, history, documents = []) {
@@ -59,15 +77,16 @@ export function matchCandidates(scope, { page, query }, history, documents = [])
   }
   const hits = new Map()
   const results = scope.flatMap((n) => {
-    const fields = words.length ? Object.values(searchable(n)).map(lower) : []
-    const missing = words.flatMap((word, i) => (fields.some((f) => f.includes(word)) ? [] : [i]))
+    if (!words.length) return [{ n, tier: 0, score: 0 }]
+    const { 标题, 描述, ...rest } = searchable(n)
+    const { tier, score, missing } = entryRank(words, 标题, 描述, Object.values(rest))
     // Only one attachment may supply the terms missing from this entry.
     const files = grouped
       .get(n.path)
       ?.filter((doc) => missing.every((i) => doc.matched.includes(i)))
     if (files?.length) hits.set(n.path, files)
     else if (missing.length) return []
-    return [{ n, score: words.filter((w) => lower(n.info.title).includes(w)).length }]
+    return [{ n, score, tier }]
   })
   return {
     hits,
@@ -75,7 +94,10 @@ export function matchCandidates(scope, { page, query }, history, documents = [])
       .sort((a, b) =>
         page === 'history' && !words.length
           ? history.indexOf(a.n.path) - history.indexOf(b.n.path)
-          : b.score - a.score || b.n.updated - a.n.updated || (a.n.path < b.n.path ? -1 : 1),
+          : a.tier - b.tier ||
+            b.score - a.score ||
+            b.n.updated - a.n.updated ||
+            (a.n.path < b.n.path ? -1 : 1),
       )
       .map((x) => x.n),
   }

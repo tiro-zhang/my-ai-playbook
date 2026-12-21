@@ -213,6 +213,24 @@ export function Reader({
     else if (!raw && positioned.current !== attachment) setRaw(true)
     positioned.current = attachment
   }, [attachment, place, raw])
+  const entered = useRef(false)
+  useLayoutEffect(() => {
+    if (
+      place.file ||
+      !place.position ||
+      place.resume ||
+      entered.current ||
+      n?.revision !== place.revision
+    )
+      return
+    const mark = document.querySelector('.paper .located')
+    if (!mark && !raw) {
+      setRaw(true)
+      return
+    }
+    entered.current = true
+    mark?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  }, [place, n, raw])
   const [toc, setToc] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const k = n && kind(n)
@@ -276,7 +294,7 @@ export function Reader({
       </div>
       {k === 'skills' && <PackageBar reader={pack} place={place} actions={actions} back={back} />}
       <div className="paper" tabIndex={-1}>
-        {!n || !k ? (
+        {!n || !k || (!place.file && place.position && n.revision !== place.revision) ? (
           <div role="alert">
             文件已移走或不可用。
             <button className="link" onClick={retrySearch || close}>
@@ -426,7 +444,9 @@ export function Reader({
                 )}
                 {k === 'skills' && <PackagePanel reader={pack} place={place} note={n} />}
                 {raw ? (
-                  <pre className="raw">{n.content}</pre>
+                  <pre className="raw">
+                    <LocatedSource text={n.content} position={place.position} />
+                  </pre>
                 ) : (
                   <>
                     {!!focus.length && (
@@ -448,7 +468,7 @@ export function Reader({
                     {n.reuse?.steps.length || (!isMaterial(k) && snippet(n)) ? (
                       <div className="original-label">文档原文</div>
                     ) : null}
-                    <Preview {...n} follow={follow} />
+                    <Preview {...n} follow={follow} position={place.position} />
                     <Related notes={notes} selected={n} open={actions.open} />
                   </>
                 )}

@@ -102,15 +102,19 @@ export function skillCollection(project, gitRunner) {
   function local(id) {
     const dir = dirOf(id)
     check(stat(dir)?.isDirectory(), '收藏不存在或包含链接')
-    return inspect(dir, id)
+    const data = inspect(dir, id)
+    const { info, tree } = data
+    const stamp = hash(
+      JSON.stringify([hash(project), id, info.version, info.revision, tree.version]),
+    )
+    return { ...data, stamp }
   }
   function source(id, name, version) {
     const { root, info } = local(id)
     conflict(info.version === version && info.name === name, '来源变化，请重新打开收藏')
     return root
   }
-  function list(input) {
-    exact(input, [])
+  function catalog() {
     const items = []
     function walk(dir, parts) {
       if (!stat(dir)) return
@@ -126,9 +130,7 @@ export function skillCollection(project, gitRunner) {
             check(repoName(child), '来源目录异常')
             walk(directory(dir, [child]), next)
           } else {
-            const { info, tree } = local(id)
-            const { manifest, ...view } = info
-            items.push({ ...view, ...summary(tree.entries) })
+            items.push({ id })
           }
         } catch (e) {
           items.push({ id, error: '需核对 · ' + message(e) })
@@ -136,11 +138,31 @@ export function skillCollection(project, gitRunner) {
       }
     }
     walk(directory(project, [store]), [])
-    return items.sort((a, b) => (b.saved || '').localeCompare(a.saved || ''))
+    return items
+  }
+  function listing(info, tree) {
+    const { manifest, ...view } = info
+    return { ...view, ...summary(tree.entries) }
+  }
+  function list(input) {
+    exact(input, [])
+    return catalog()
+      .map(({ id, error }) => {
+        if (error) return { id, error }
+        try {
+          const { info, tree } = local(id)
+          return listing(info, tree)
+        } catch (e) {
+          return { id, error: '需核对 · ' + message(e) }
+        }
+      })
+      .sort((a, b) => (b.saved || '').localeCompare(a.saved || ''))
   }
   function read(input) {
-    exact(input, ['id', 'path', 'license', 'version'])
-    const { info, tree, pack, lic, licenses } = local(input.id)
+    exact(input, ['id', 'path', 'license', 'version', 'stamp'])
+    const { info, tree, pack, lic, licenses, stamp } = local(input.id)
+    if (input.stamp !== undefined)
+      conflict(input.stamp === stamp && !input.license, '内容已变化，请重新检索')
     conflict(input.version === info.version)
     const path = input.path ?? 'SKILL.md'
     const item = (input.license ? licenses : tree)?.entries.find(
@@ -150,6 +172,7 @@ export function skillCollection(project, gitRunner) {
     const data = readChecked(resolve(input.license ? lic : pack, path.split('/')), item)
     const text = data.toString('utf8')
     return {
+      ...(input.stamp ? { item: listing(info, tree) } : {}),
       entries: tree.entries,
       licenses: licenses?.entries ?? [],
       file: item,
@@ -310,6 +333,8 @@ export function skillCollection(project, gitRunner) {
     }
   }
   return {
+    catalog,
+    local,
     source,
     close,
     actions: {

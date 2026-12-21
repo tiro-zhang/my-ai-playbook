@@ -259,12 +259,15 @@ async function navigation(browser) {
     await view.getByText(/模拟读取中断/).waitFor()
     assert.equal(await view.getByText('还没有收录插件').count(), 0)
     await button('重试').press('Enter')
-    await old.waitFor()
+    await button(/展开版本/).waitFor()
+    assert.equal(await old.count(), 0)
+    assert.equal(await view.locator('[data-plugin]').count(), 1)
     assert.equal(await plugins.getAttribute('aria-current'), 'page')
     assert.match(await view.locator('[data-plugin]').first().innerText(), /2\.0\.0/)
     const from = calls.length
     await find.fill('可复用')
     await category.selectOption('工具')
+    await button(/展开版本/).press('Enter')
     assert.equal(await view.locator('[data-plugin]').count(), 2)
     await old.press('Enter')
     await view.getByText('旧版', { exact: true }).waitFor()
@@ -320,6 +323,7 @@ async function navigation(browser) {
 
     // A late response for the old version must not replace the newly opened one.
     await find.fill('')
+    await button(/展开版本/).click()
     let resumeRead
     const held = new Promise((resolve) => {
       resumeRead = resolve

@@ -32,6 +32,7 @@ function metadata(dir, name) {
   return { file, revision: hash(raw), value: JSON.parse(raw) }
 }
 export function pluginLibrary(project, { home = homedir(), gitRunner, pluginRunner } = {}) {
+  const libraryId = hash(project)
   project = fs.realpathSync(project)
   home = fs.realpathSync(home)
   const sessions = new Map(),
@@ -44,7 +45,7 @@ export function pluginLibrary(project, { home = homedir(), gitRunner, pluginRunn
   function load(id) {
     check(validId(id), '插件标识无效')
     const dir = directory(root(), [id])
-    const source = metadata(dir, 'source.json').value
+    const { value: source, revision: version } = metadata(dir, 'source.json')
     exact(source, ['source', 'path', 'commit', 'key', 'digest', 'saved'])
     check(
       identity(source) === id && Object.values(source).every((v) => typeof v === 'string'),
@@ -65,26 +66,37 @@ export function pluginLibrary(project, { home = homedir(), gitRunner, pluginRunn
       pack,
       tree,
       notes,
+      description: last.description,
+      stamp: hash(JSON.stringify([libraryId, id, version, notes.revision, tree.version])),
       row: { ...info, ...source, id, ...notes.value, revision: notes.revision },
     }
+  }
+  function catalog() {
+    const items = []
+    if (stat(root()))
+      for (const id of fs.readdirSync(root())) {
+        if (id.startsWith('.pending-')) {
+          items.push({ id, error: '有未完成的插件快照，请核对 .playbook/plugins/' + id })
+          continue
+        }
+        if (!validId(id)) continue
+        items.push({ id })
+      }
+    return items
   }
   function list(input) {
     exact(input, [])
     const items = [],
       errors = []
-    if (stat(root()))
-      for (const id of fs.readdirSync(root())) {
-        if (id.startsWith('.pending-')) {
-          errors.push('有未完成的插件快照，请核对 .playbook/plugins/' + id)
-          continue
-        }
-        if (!validId(id)) continue
+    for (const { id, error } of catalog()) {
+      if (error) errors.push(error)
+      else
         try {
           items.push(load(id).row)
         } catch (e) {
           errors.push(id.slice(0, 10) + ' · ' + message(e))
         }
-      }
+    }
     return { items: items.sort((a, b) => b.saved.localeCompare(a.saved)), errors }
   }
   function notes(input) {
@@ -100,8 +112,9 @@ export function pluginLibrary(project, { home = homedir(), gitRunner, pluginRunn
     })
   }
   function read(input) {
-    exact(input, ['id', 'path'])
-    const { pack, tree } = load(input.id)
+    exact(input, ['id', 'path', 'stamp'])
+    const { pack, tree, stamp, row, description } = load(input.id)
+    if (input.stamp !== undefined) conflict(input.stamp === stamp, '内容已变化，请重新检索')
     const files = tree.entries.filter((e) => e.type === 'file')
     const file =
       input.path === undefined
@@ -112,6 +125,7 @@ export function pluginLibrary(project, { home = homedir(), gitRunner, pluginRunn
     const data = readChecked(resolve(pack, file.path.split('/')), file)
     const text = data.toString('utf8')
     return {
+      ...(input.stamp ? { item: { ...row, description } } : {}),
       entries: tree.entries,
       file,
       text: !data.includes(0) && Buffer.from(text).equals(data) ? text : null,
@@ -263,6 +277,8 @@ export function pluginLibrary(project, { home = homedir(), gitRunner, pluginRunn
     )
   }
   return {
+    catalog,
+    load,
     actions: { scan, release, preview, commit, cancel: tokens.cancel, list, read, notes },
     source,
     install: pluginInstall(home, load, pluginRunner),

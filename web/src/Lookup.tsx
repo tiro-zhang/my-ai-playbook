@@ -7,7 +7,14 @@ import { groupOf, isMaterial } from '../shared/materials.mjs'
 export const dimensions = { category: '类型', group: '分类', ...labels, state: '状态' }
 export type Dimension = keyof typeof dimensions
 type Filters = Partial<Record<Dimension, string[]>>
-export type Scope = { page: string; query: string; filters: Filters; unassigned?: boolean }
+export type Scope = {
+  source?: 'all' | 'personal' | 'plugins' | 'collection'
+  unfolded?: string[]
+  page: string
+  query: string
+  filters: Filters
+  unassigned?: boolean
+}
 export const initial = (page: string, state?: string): Scope => ({
   page,
   query: '',
@@ -76,7 +83,7 @@ export function Matches({ note, words }: { note: Note; words: string[] }) {
   const fields = searchable(note)
   // Explain each word once. Prefer metadata over repeated headings and Markdown source.
   const uncovered = new Set(words.filter((w) => !lower(fields.标题).includes(w)))
-  const lines = (['工具', '标签', '场景', '正文', '路径'] as const).flatMap((label) => {
+  const lines = (['描述', '工具', '标签', '场景', '路径'] as const).flatMap((label) => {
     const text = fields[label].replace(/\s+/g, ' ').trim()
     const hits = [...uncovered].filter((w) => lower(text).includes(w))
     for (const word of hits) uncovered.delete(word)

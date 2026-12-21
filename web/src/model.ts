@@ -137,7 +137,7 @@ export async function api<T>(route: string, payload?: unknown, signal?: AbortSig
           headers: { 'Content-Type': payload instanceof File ? payload.type : 'application/json' },
           body: payload instanceof File ? payload : JSON.stringify(payload),
         }
-      : {},
+      : { signal },
   )
   const result = await response.json()
   if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status })

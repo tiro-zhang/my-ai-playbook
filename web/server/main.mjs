@@ -11,6 +11,7 @@ import { skillSync } from './skill-sync.mjs'
 import { assetTrash } from './trash.mjs'
 import { materialImport } from './material-import.mjs'
 import { classification } from './classification.mjs'
+import { snapshotSearch } from './snapshot-search.mjs'
 import { skillDocumentSearch } from './skill-document-search.mjs'
 import { byteLimit } from '../shared/materials.mjs'
 
@@ -33,6 +34,8 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
     for (const [key, run] of Object.entries(group)) actions.set('/api/plugins/' + prefix + key, run)
   }
   const documents = skillDocumentSearch(root)
+  const snapshots = snapshotSearch(root)
+  const snapshotPath = '/api/search/snapshots'
   const searchPath = '/api/assets/skill-document-search'
   for (const [key, run] of Object.entries(collection.actions))
     actions.set('/api/skill-collection/' + key, run)
@@ -96,6 +99,7 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
           (upload ||
             discard ||
             route === searchPath ||
+            route === snapshotPath ||
             actions.has(route) ||
             ['/api/save', '/api/drafts', '/api/favorite'].includes(route)),
         '操作不可用',
@@ -128,6 +132,8 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
         check(false, '请求格式错误')
       }
       check(payload && typeof payload === 'object', '请求格式错误')
+      if (route === snapshotPath)
+        return res.end(JSON.stringify(await snapshots.search(payload, res)))
       if (route === searchPath) return res.end(JSON.stringify(await documents.search(payload, res)))
       if (actions.has(route)) return res.end(JSON.stringify(await actions.get(route)(payload)))
       if (discard) return res.end(JSON.stringify(data.drafts.discard({ ...payload, id: draft[1] })))
@@ -145,6 +151,7 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
   server.on('close', plugins.close)
   server.on('close', collection.close)
   server.on('close', documents.close)
+  server.on('close', snapshots.close)
   return server
 }
 

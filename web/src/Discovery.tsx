@@ -26,6 +26,7 @@ import { groupOf, isMaterial } from '../shared/materials.mjs'
 import { types, kinds, kind, statuses, type Note } from './model'
 import { Badge, Entries, type Actions } from './Dashboard'
 import { SearchBox } from './Header'
+import { SourceTabs, SnapshotGroup, type SnapshotState } from './SnapshotSearch'
 import { SearchStatus } from './DocumentSearch'
 import { Scenes, chooseScene, useScenes } from './Scenes'
 import { sceneLabel } from '../shared/scenes.mjs'
@@ -33,7 +34,11 @@ import { ActionMenu, type Choice } from './ActionMenu'
 import { type Dimension, type Scope, terms, keys, initial, dimensions } from './Lookup'
 
 export const hasFilters = (scope: Scope) =>
-  !!(scope.unassigned || scope.query || Object.values(scope.filters).some((list) => list?.length))
+  !!(
+    scope.unassigned ||
+    scope.query.trim() ||
+    Object.values(scope.filters).some((list) => list?.length)
+  )
 
 export function AssetIndex({
   notes,
@@ -121,7 +126,9 @@ export function Results({
   toggleSidebar,
   plugins,
   selection,
+  external,
 }: {
+  external?: { plugins: SnapshotState; collection: SnapshotState }
   selection: SelectionState
   scope: Scope
   update: (s: Scope) => void
@@ -144,6 +151,14 @@ export function Results({
   plugins: () => void
 }) {
   const { query, filters, page } = scope
+  const source = external ? scope.source || 'all' : 'personal'
+  const personal = source === 'all' || source === 'personal'
+  const showPlugins = source === 'plugins' || source === 'all'
+  const showCollection = source === 'collection' || source === 'all'
+  const externalEmpty =
+    external &&
+    (!showPlugins || (!external.plugins.hits.length && !external.plugins.incomplete)) &&
+    (!showCollection || (!external.collection.hits.length && !external.collection.incomplete))
   const inbox = page === 'inbox'
   const { scenes } = useScenes()
   const assets = page === 'all'
@@ -290,163 +305,194 @@ export function Results({
           />
           {page === 'search' && (
             <small className="search-hint">
-              全库搜索 · 包含收件箱、{kinds.length} 类资产及个人 Skill 包内文档
+              全库搜索 · 包含收件箱、{kinds.length} 类资产、插件能力和已保存的开源收藏
             </small>
           )}
         </>
       )}
-      <div className="results-head" tabIndex={-1}>
-        {inbox ? (
-          <div className="tabs" role="group" aria-label="整理状态">
-            {allInbox.map((label) => (
-              <button
-                key={label}
-                aria-pressed={(filters.state?.[0] || '全部') === label}
-                onClick={() =>
-                  update({
-                    ...scope,
-                    filters: { ...filters, state: label === '全部' ? [] : [label] },
-                  })
-                }
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        ) : (
-          embedded && (
-            <h2>
-              {!active && batch
-                ? '全部资产'
-                : query
-                  ? '搜索结果'
-                  : scope.unassigned
-                    ? '未设场景'
-                    : filters.scenes?.map(sceneLabel).join('、') || '筛选结果'}
-            </h2>
-          )
-        )}
-        <span role="status" className="result-count">
-          {resultCount}
-        </span>
-        <div className="filters">
-          {choices.map((key) => (
-            <select
-              key={key}
-              value=""
-              className={
-                filters[key]?.length || (key === 'scenes' && scope.unassigned) ? 'filtered' : ''
-              }
-              aria-label={dimensions[key] + '筛选'}
-              onChange={(e) =>
-                e.target.selectedOptions[0].hasAttribute('data-unassigned')
-                  ? update(chooseScene(scope))
-                  : toggle(key, e.target.value)
-              }
-            >
-              <option disabled value="">
-                {dimensions[key]}
-                {filters[key]?.length
-                  ? ' · ' + filters[key]!.length
-                  : key === 'scenes' && scope.unassigned
-                    ? ' · 1'
-                    : ''}
-              </option>
-              {key === 'scenes' && !inbox && (
-                <option value=":empty" data-unassigned>
-                  {scope.unassigned ? '✓ ' : ''}未设场景
-                </option>
-              )}
-              {options[key].map((x) => (
-                <option key={x} value={x}>
-                  {filters[key]?.includes(x) ? '✓ ' : ''}
-                  {key === 'scenes' ? sceneLabel(x) : x}
-                </option>
+      {external && <SourceTabs scope={scope} update={update} />}
+      {personal && (
+        <>
+          <div className="results-head" tabIndex={-1}>
+            {external ? (
+              <h2 id="group-personal" tabIndex={-1}>
+                个人资料
+              </h2>
+            ) : inbox ? (
+              <div className="tabs" role="group" aria-label="整理状态">
+                {allInbox.map((label) => (
+                  <button
+                    key={label}
+                    aria-pressed={(filters.state?.[0] || '全部') === label}
+                    onClick={() =>
+                      update({
+                        ...scope,
+                        filters: { ...filters, state: label === '全部' ? [] : [label] },
+                      })
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              embedded && (
+                <h2>
+                  {!active && batch
+                    ? '全部资产'
+                    : query
+                      ? '搜索结果'
+                      : scope.unassigned
+                        ? '未设场景'
+                        : filters.scenes?.map(sceneLabel).join('、') || '筛选结果'}
+                </h2>
+              )
+            )}
+            <span role="status" className="result-count">
+              {resultCount}
+            </span>
+            {external && <small className="personal-label">仅筛选个人资料</small>}
+            <div className="filters">
+              {choices.map((key) => (
+                <select
+                  key={key}
+                  value=""
+                  className={
+                    filters[key]?.length || (key === 'scenes' && scope.unassigned) ? 'filtered' : ''
+                  }
+                  aria-label={dimensions[key] + '筛选'}
+                  onChange={(e) =>
+                    e.target.selectedOptions[0].hasAttribute('data-unassigned')
+                      ? update(chooseScene(scope))
+                      : toggle(key, e.target.value)
+                  }
+                >
+                  <option disabled value="">
+                    {dimensions[key]}
+                    {filters[key]?.length
+                      ? ' · ' + filters[key]!.length
+                      : key === 'scenes' && scope.unassigned
+                        ? ' · 1'
+                        : ''}
+                  </option>
+                  {key === 'scenes' && !inbox && (
+                    <option value=":empty" data-unassigned>
+                      {scope.unassigned ? '✓ ' : ''}未设场景
+                    </option>
+                  )}
+                  {options[key].map((x) => (
+                    <option key={x} value={x}>
+                      {filters[key]?.includes(x) ? '✓ ' : ''}
+                      {key === 'scenes' ? sceneLabel(x) : x}
+                    </option>
+                  ))}
+                </select>
               ))}
-            </select>
-          ))}
-          {active && (
-            <button className="link" onClick={() => update(initial(page))}>
-              <X />
-              {embedded && !batch ? '返回首页' : '清除筛选'}
-            </button>
+              {active && (
+                <button className="link" onClick={() => update(initial(page))}>
+                  <X />
+                  {embedded && !batch ? '返回首页' : '清除筛选'}
+                </button>
+              )}
+            </div>
+            <div className="pair">
+              {[List, LayoutGrid].map((Icon, i) => (
+                <button
+                  aria-label={i ? '卡片视图' : '列表视图'}
+                  aria-pressed={grid === !!i}
+                  key={i}
+                  className={grid === !!i ? 'on' : ''}
+                  onClick={() => view(!!i)}
+                >
+                  <Icon />
+                </button>
+              ))}
+            </div>
+          </div>
+          {(scope.unassigned || choices.some((k) => filters[k]?.length)) && (
+            <div className="chips criteria">
+              {scope.unassigned && (
+                <button onClick={() => update(chooseScene(scope))}>
+                  未设场景
+                  <X />
+                </button>
+              )}
+              {choices.map((key) =>
+                filters[key]?.map((x) => (
+                  <button key={key + x} onClick={() => toggle(key, x)}>
+                    {dimensions[key]} · {x}
+                    <X />
+                  </button>
+                )),
+              )}
+            </div>
           )}
-        </div>
-        <div className="pair">
-          {[List, LayoutGrid].map((Icon, i) => (
-            <button
-              aria-label={i ? '卡片视图' : '列表视图'}
-              aria-pressed={grid === !!i}
-              key={i}
-              className={grid === !!i ? 'on' : ''}
-              onClick={() => view(!!i)}
-            >
-              <Icon />
-            </button>
-          ))}
-        </div>
-      </div>
-      {(scope.unassigned || choices.some((k) => filters[k]?.length)) && (
-        <div className="chips criteria">
-          {scope.unassigned && (
-            <button onClick={() => update(chooseScene(scope))}>
-              未设场景
-              <X />
-            </button>
+          {!reading && (embedded || page === 'search' || (assets && batch)) && (
+            <OrganizeResults
+              selection={selection}
+              scope={picks}
+              actions={actions}
+              assets={assets}
+            />
           )}
-          {choices.map((key) =>
-            filters[key]?.map((x) => (
-              <button key={key + x} onClick={() => toggle(key, x)}>
-                {dimensions[key]} · {x}
-                <X />
-              </button>
-            )),
+          {actions.search && <SearchStatus search={actions.search} />}
+          {results.length ? (
+            <Entries
+              items={results}
+              actions={!reading && batch ? { ...actions, batch: picks.batch } : actions}
+              grid={grid}
+              words={terms(query)}
+              viewed={page === 'history'}
+            />
+          ) : incomplete || (external && !externalEmpty) ? null : (
+            <div className="empty">
+              <Search />
+              <h3>
+                {active
+                  ? '没有符合条件的条目'
+                  : page === 'favorites'
+                    ? '还没有收藏'
+                    : '这里还没有内容'}
+              </h3>
+              <p>
+                {active
+                  ? '试试更短的关键词，或移除筛选条件。'
+                  : page === 'favorites'
+                    ? '点亮星标即可加入收藏。'
+                    : '可以从模板开始，或先记下一次尝试。'}
+              </p>
+              {active ? (
+                <button className="secondary" onClick={() => update(initial(page))}>
+                  重置全部条件
+                </button>
+              ) : assets && !notes.some((n) => kind(n) !== 'inbox') ? (
+                <div className="empty-actions">
+                  <button
+                    className="secondary"
+                    onClick={() => actions.manage({ mode: 'markdown' })}
+                  >
+                    导入 Markdown
+                  </button>
+                  <button className="secondary" onClick={() => actions.manage({ mode: 'import' })}>
+                    扫描本机 Skill
+                  </button>
+                </div>
+              ) : (
+                <button className="secondary" onClick={inbox ? quick : templates}>
+                  {inbox ? '写一条记录' : '浏览模板'}
+                </button>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
-      {!reading && (embedded || page === 'search' || (assets && batch)) && (
-        <OrganizeResults selection={selection} scope={picks} actions={actions} assets={assets} />
-      )}
-      {actions.search && <SearchStatus search={actions.search} />}
-      {results.length ? (
-        <Entries
-          items={results}
-          actions={!reading && batch ? { ...actions, batch: picks.batch } : actions}
-          grid={grid}
-          words={terms(query)}
-          viewed={page === 'history'}
-        />
-      ) : incomplete ? null : (
+      {external && showPlugins && <SnapshotGroup state={external.plugins} />}
+      {external && showCollection && <SnapshotGroup state={external.collection} />}
+      {!personal && externalEmpty && (
         <div className="empty">
           <Search />
-          <h3>
-            {active ? '没有符合条件的条目' : page === 'favorites' ? '还没有收藏' : '这里还没有内容'}
-          </h3>
-          <p>
-            {active
-              ? '试试更短的关键词，或移除筛选条件。'
-              : page === 'favorites'
-                ? '点亮星标即可加入收藏。'
-                : '可以从模板开始，或先记下一次尝试。'}
-          </p>
-          {active ? (
-            <button className="secondary" onClick={() => update(initial(page))}>
-              重置全部条件
-            </button>
-          ) : assets && !notes.some((n) => kind(n) !== 'inbox') ? (
-            <div className="empty-actions">
-              <button className="secondary" onClick={() => actions.manage({ mode: 'markdown' })}>
-                导入 Markdown
-              </button>
-              <button className="secondary" onClick={() => actions.manage({ mode: 'import' })}>
-                扫描本机 Skill
-              </button>
-            </div>
-          ) : (
-            <button className="secondary" onClick={inbox ? quick : templates}>
-              {inbox ? '写一条记录' : '浏览模板'}
-            </button>
-          )}
+          <h3>没有符合条件的条目</h3>
+          <p>试试更短的关键词，或切换搜索来源。</p>
         </div>
       )}
     </div>

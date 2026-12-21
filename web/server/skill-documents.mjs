@@ -19,6 +19,9 @@ export function isDocument(file) {
   )
 }
 
+// The optional UTF-8 BOM is not part of a script's interpreter directive.
+export const hasShebang = (text) => /^\uFEFF?#!/.test(text)
+
 // The reader can also display scripts as source. Only the search caller narrows the file types.
 export function previewText(file, bytes) {
   const text = bytes.toString('utf8')

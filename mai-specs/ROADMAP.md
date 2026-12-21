@@ -14,6 +14,7 @@
 
 | 需求 | 标题 | 规格 | 优先级 | 说明 |
 |---|---|---|---|---|
+| 990 | [AI Playbook V2.2 统一搜索与插件浏览](990-upgrade-playbook-v2-2/BRIEF.md) | standard | P1 | 按来源查找个人资料、插件和开源收藏的原文，支持按 Skill 浏览插件与选择命中版本 |
 | 991 | [插件库独立页面](991-separate-plugin-library/BRIEF.md) | standard | P1 | 在资产库侧栏独立浏览插件快照，保留扫描、提取和安装流程 |
 | 992 | [插件扫描、收录与安装](992-add-plugin-management/BRIEF.md) | standard | P1 | 从多工具、GitHub 和自定义目录收录插件，提取 Skill 并同步到兼容工具 |
 | 993 | [AI Playbook V2.1 文档检索与结果分类](993-upgrade-playbook-v2-1/BRIEF.md) | standard | P0 | 从关键词直达个人 Skill 包内原文，保留结果筛选，批量预览并关联场景 |

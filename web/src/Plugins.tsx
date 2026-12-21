@@ -11,7 +11,17 @@ import {
   Search,
 } from 'lucide-react'
 import { api } from './model'
-import { Dialog, Preview } from './Reader'
+import { SnapshotFile } from './SnapshotFile'
+import { groupSnapshots, type SnapshotHit } from '../shared/snapshot-results.mjs'
+import {
+  SnapshotRows,
+  SnapshotStatus,
+  useSnapshotSearch,
+  type SnapshotTarget,
+  type Reading,
+} from './SnapshotSearch'
+import { Highlight, terms } from './Lookup'
+import { Dialog } from './Reader'
 import {
   Files,
   Results,
@@ -42,6 +52,7 @@ type Plugin = {
   count: number
 }
 type Saved = Plugin & {
+  key: string
   category: string
   tags: string[]
   note: string
@@ -58,6 +69,7 @@ type Review = Plugin &
 type Scan = { ticket: string; items: Plugin[]; errors: string[] }
 type Listing = { items: Saved[]; errors: string[] }
 type Source = { file: FileEntry; entries: FileEntry[]; text: string | null }
+export type PluginReading = Source & { item: Saved }
 type InstallTarget = {
   id: string
   name: string
@@ -171,7 +183,7 @@ function Summary({ item }: { item: Plugin }) {
       <small>{origin(item)}</small>
       {item.description && <span className="plugin-desc">{item.description}</span>}
       <span className="collection-tags">
-        <span>{item.skills.length} 个 Skill</span>
+        <span>{item.skills.filter((s) => !s.error).length} 个 Skill</span>
         {item.capabilities.map((k) => (
           <span key={k}>{k}</span>
         ))}
@@ -436,7 +448,7 @@ function Install({ item, back }: { item: Saved; back: () => void }) {
   return (
     <Frame
       name="安装与同步"
-      hint={title(item)}
+      hint={title(item) + ' · 安装整个插件包，包括其中的全部能力。'}
       busy={busy}
       error={error}
       close={back}
@@ -639,7 +651,8 @@ function Extract({
 type PageProps = {
   place: PluginPlace
   update: (place: PluginPlace) => void
-  open: (id: string) => void
+  open: (target: SnapshotTarget, data: Reading) => void
+  initial?: PluginReading
   back: () => void
   refresh: PanelProps['refresh']
   sidebar: ReactNode
@@ -648,6 +661,7 @@ type PageProps = {
 
 function Detail({
   item,
+  initial,
   back,
   refresh,
   place,
@@ -660,25 +674,38 @@ function Detail({
     [note, setNote] = useState(item.note)
   const [revision, setRevision] = useState(item.revision),
     [saved, setSaved] = useState(false)
-  const [source, setSource] = useState<Source>()
-  const [loading, setLoading] = useState(true)
+  const [source, setSource] = useState<Source | undefined>(initial)
+  const [loading, setLoading] = useState(!initial)
   const [failure, setFailure] = useState('')
   const [attempt, retry] = useState(0)
   const { run, error, busy: saving } = usePlan<Review>('plugins', nothing)
   const raw = !!place.raw
-  const setRaw = (raw: boolean) => update({ ...place, raw, fileTop: 0 })
+  const setRaw = (raw: boolean) => update({ ...place, raw, fileTop: undefined })
   const read = (path?: string) => {
     if (path === place.file && !failure) return
     setLoading(true)
     setFailure('')
-    update({ ...place, file: path, raw: false, top: undefined, fileTop: 0 })
+    update({
+      ...place,
+      file: path,
+      raw: false,
+      top: undefined,
+      fileTop: 0,
+      position: undefined,
+      stamp: path === place.file ? place.stamp : undefined,
+    })
     if (path === place.file) retry((n) => n + 1)
   }
   const file = !loading && !failure ? source : undefined
   const busy = saving || loading
   useEffect(() => {
+    if (initial) return
     const controller = new AbortController()
-    api<Source>('plugins/read', { id: item.id, path: place.file }, controller.signal)
+    api<Source>(
+      'plugins/read',
+      { id: item.id, path: place.file, stamp: place.stamp },
+      controller.signal,
+    )
       .then((next) => {
         if (!controller.signal.aborted) setSource(next)
       })
@@ -697,15 +724,13 @@ function Detail({
     if (viewer) viewer.scrollTop = place.fileTop ?? 0
     if (place.top !== undefined) window.scrollTo(0, place.top)
   }, [file])
-  const markdown =
-    file && file.text !== null && file.file.size <= 1048576 && /\.md$/i.test(file.file.path)
   return (
     <>
       <div className="catalog-heading">
         <div className="flex">
           {sidebar}
           <Back go={back} busy={saving}>
-            返回插件库
+            {place.fromSearch ? '返回搜索结果' : '返回插件库'}
           </Back>
         </div>
         <div className="flex plugin-actions">
@@ -750,7 +775,11 @@ function Detail({
           <span key={x}>{x}</span>
         ))}
       </div>
-      <details className="collection-notes" onChange={() => setSaved(false)}>
+      <details
+        className="collection-notes"
+        open={['分类', '标签', '备注'].includes(place.field || '')}
+        onChange={() => setSaved(false)}
+      >
         <summary>分类与备注{saved ? ' · 已保存' : ''}</summary>
         <label>
           分类
@@ -800,6 +829,7 @@ function Detail({
                 note,
               })
               setRevision(next.revision)
+              if (place.stamp) update({ ...place, stamp: undefined })
               setSaved(true)
             })
           }
@@ -813,11 +843,12 @@ function Detail({
           <div className="collection-tags">
             {item.skills.map((s) => (
               <button
-                disabled={busy || s.path === file?.file.path}
+                disabled={busy || !!s.error || s.path === file?.file.path}
                 key={s.path}
                 onClick={() => read(s.path)}
               >
                 {s.name}
+                {s.error && ' · ' + s.error}
               </button>
             ))}
           </div>
@@ -845,28 +876,15 @@ function Detail({
               ))}
           </div>
           {file && (
-            <div className="source-text">
-              <strong>
-                {file.file.path} · {bytes(file.file.size)}
-              </strong>
-              {markdown && (
-                <div className="pack-tabs">
-                  <button aria-pressed={!raw} onClick={() => setRaw(false)}>
-                    正文
-                  </button>
-                  <button aria-pressed={raw} onClick={() => setRaw(true)}>
-                    源码
-                  </button>
-                </div>
-              )}
-              {markdown && !raw ? (
-                <div className="collection-reader" tabIndex={0}>
-                  <Preview isolated path={file.file.path} content={file.text!} />
-                </div>
-              ) : (
-                <pre tabIndex={0}>{file.text ?? '二进制文件 · SHA-256 ' + file.file.hash}</pre>
-              )}
-            </div>
+            <SnapshotFile
+              key={file.file.path}
+              file={file.file}
+              text={file.text}
+              raw={raw}
+              setRaw={setRaw}
+              position={place.position}
+              resume={place.fileTop !== undefined}
+            />
           )}
         </div>
       )}
@@ -878,6 +896,21 @@ function Detail({
   )
 }
 
+function browseRows(rows: Saved[], bySkill: boolean) {
+  return rows.flatMap((row): SnapshotHit[] => {
+    const hit = { ...row, title: row.name, entry: '', tier: 0, score: 0, evidence: [] }
+    if (!bySkill) return [hit]
+    return row.skills
+      .filter((s) => !s.error)
+      .map((s) => ({
+        ...hit,
+        entry: s.path,
+        title: s.name,
+        description: s.description || '',
+      }))
+  })
+}
+
 function PluginList({
   data,
   place,
@@ -885,36 +918,80 @@ function PluginList({
   open,
   sidebar,
   reload,
-}: Pick<PageProps, 'place' | 'update' | 'open' | 'sidebar'> & {
+  revision,
+}: Pick<PageProps, 'place' | 'update' | 'open' | 'sidebar' | 'revision'> & {
   data: Listing
   reload: () => void
 }) {
   const [scanning, setScanning] = useState(false)
-  const { query, category, selected } = place
+  const { query, category, selected, view = 'plugins', unfolded = [] } = place
+  const bySkill = view === 'skills'
+  const [composing, setComposing] = useState<string>()
   const categories = new Set(data.items.map((x) => x.category).filter(Boolean))
   if (category) categories.add(category)
-  const rows = data.items.filter(
-    (x) =>
-      (!category || x.category === category) && matches(query, x, [x.category, ...x.tags, x.note]),
-  )
-  const filter = (query: string, category: string) => {
-    setBeforeScan(undefined)
-    update({ library: place.library, query, category })
-  }
   const [beforeScan, setBeforeScan] = useState<Set<string>>()
+  const state = useSnapshotSearch({
+    library: place.library,
+    source: 'plugins',
+    query,
+    category,
+    visible: true,
+    revision,
+    unfold: unfolded,
+    visit: open,
+    toggle: (key) => update({ ...place, unfolded: toggle(unfolded, key) }),
+  })
+  const index = new Map(data.items.map((x) => [x.id, x]))
+  const filtered = data.items.filter((x) => !category || x.category === category)
+  const groups = query.trim()
+    ? groupSnapshots(
+        state.hits.filter((x) => index.has(x.id)),
+        view,
+      )
+    : groupSnapshots(browseRows(filtered, bySkill))
+  const ids = new Set(groups.flat().map((hit) => hit.id))
   const hiddenNew =
-    beforeScan && data.items.some((item) => !beforeScan.has(item.id) && !rows.includes(item))
-  const missing = selected && !rows.some((x) => x.id === selected)
+    beforeScan &&
+    !state.pending &&
+    data.items.some((item) => !beforeScan.has(item.id) && !ids.has(item.id))
+  const missing = selected && !state.pending && !ids.has(selected)
   const root = useRef<HTMLDivElement>(null)
+  const restoring = useRef(true)
   useLayoutEffect(() => {
+    if (!restoring.current || state.restoring) return
+    restoring.current = false
     const node = root.current!
-    const target = Array.from(node.querySelectorAll<HTMLButtonElement>('[data-plugin]')).find(
-      (x) => x.dataset.plugin === selected,
-    )
+    const target =
+      selected &&
+      Array.from(node.querySelectorAll<HTMLButtonElement>('[data-hit]')).find((el) =>
+        place.trigger ? el.dataset.hit === place.trigger : el.dataset.plugin === selected,
+      )
     window.scrollTo(0, place.top ?? 0)
-    ;(target ?? node.querySelector('h1'))?.focus({ preventScroll: true })
-    target?.scrollIntoView({ block: 'nearest' })
-  }, [])
+    if (
+      document.activeElement === document.body ||
+      document.activeElement?.id === 'content' ||
+      selected
+    )
+      (target || node.querySelector('h1'))?.focus({ preventScroll: true })
+    if (target) target.scrollIntoView({ block: 'nearest' })
+  }, [state.restoring, view])
+  const filter = (query: string, category: string) => {
+    restoring.current = false
+    setBeforeScan(undefined)
+    update({ library: place.library, view, query, category })
+  }
+  function switchView(next: 'skills' | 'plugins') {
+    if (next === view) return
+    restoring.current = true
+    update({
+      library: place.library,
+      view: next,
+      query,
+      category,
+      ...place.other,
+      other: { top: window.scrollY, unfolded },
+    })
+  }
   const reset = (
     <button className="link" onClick={() => filter('', '')}>
       清除筛选
@@ -925,11 +1002,21 @@ function PluginList({
       <div className="catalog-heading">
         <div className="flex">
           {sidebar}
-          <h1 tabIndex={-1}>插件库</h1>
+          <h1 tabIndex={-1} id="group-plugins">
+            插件库
+          </h1>
         </div>
         <button className="primary" onClick={() => setScanning(true)}>
           <ScanLine />
           扫描插件
+        </button>
+      </div>
+      <div className="source-tabs plugin-tabs" role="group" aria-label="插件浏览方式">
+        <button aria-pressed={!bySkill} onClick={() => switchView('plugins')}>
+          按插件
+        </button>
+        <button aria-pressed={bySkill} onClick={() => switchView('skills')}>
+          按 Skill
         </button>
       </div>
       <div className="collection-bar">
@@ -937,9 +1024,19 @@ function PluginList({
           <Search />
           <input
             aria-label="搜索插件"
-            placeholder="搜索插件、Skill、来源、标签或备注"
-            value={query}
-            onChange={(e) => filter(e.target.value, category)}
+            placeholder={bySkill ? '搜索 Skill 名称、描述或文档' : '搜索插件、Skill、来源或文档'}
+            autoComplete="off"
+            value={composing ?? query}
+            onCompositionStart={(e) => setComposing(e.currentTarget.value)}
+            onCompositionEnd={(e) => {
+              setComposing(undefined)
+              filter(e.currentTarget.value, category)
+            }}
+            onChange={(e) => {
+              if (composing !== undefined || (e.nativeEvent as InputEvent).isComposing)
+                setComposing(e.target.value)
+              else filter(e.target.value, category)
+            }}
           />
         </label>
         <select
@@ -954,39 +1051,84 @@ function PluginList({
         </select>
       </div>
       {missing && <p role="status">原快照已不在当前结果中</p>}
-      {hiddenNew && <p role="status">部分新增快照已被当前条件隐藏 {rows.length > 0 && reset}</p>}
-      {!!rows.length && (
-        <p className="manage-sub" role="status">
-          {rows.length} 份快照 · 按收录时间排列
+      {hiddenNew && (
+        <p role="status">
+          部分新增快照已被当前条件隐藏
+          <button
+            className="link"
+            onClick={() => {
+              setBeforeScan(undefined)
+              update({ library: place.library, query: '', category: '' })
+            }}
+          >
+            查看全部插件
+          </button>
         </p>
       )}
-      {rows.map((x) => (
-        <button
-          className="collection-item plugin-card"
-          data-plugin={x.id}
-          key={x.id}
-          onClick={() => open(x.id)}
-        >
-          <span className="plugin-symbol">
-            <Puzzle />
+      {(groups.length > 0 || state.incomplete) && (
+        <div className="manage-sub plugin-count" role="status">
+          <span>
+            {state.incomplete ? '已找到 ' : ''}
+            {groups.length} 个{bySkill ? '内部 Skill' : '插件'} · {ids.size} 份快照 ·{' '}
+            {query.trim() ? '按相关性排列' : '按收录时间排列'}
           </span>
-          <span className="plugin-meta">
-            <Summary item={x} />
-            <small>
-              {[x.category, ...x.tags].filter(Boolean).join(' · ')}{' '}
-              {new Date(x.saved).toLocaleString()} · {x.digest.slice(0, 8)}
-            </small>
-          </span>
-          <ChevronRight />
-        </button>
-      ))}
-      {!rows.length && (
+          {(query || category) && reset}
+        </div>
+      )}
+      <SnapshotStatus state={state} />
+      <SnapshotRows
+        state={state}
+        groups={groups}
+        render={(hit) => {
+          const x = index.get(hit.id)!
+          return (
+            <>
+              <span className="plugin-symbol">
+                <Puzzle />
+              </span>
+              <span className="plugin-meta">
+                {bySkill ? (
+                  <span className="plugin-summary">
+                    <strong>
+                      <Highlight words={terms(query)} text={hit.title} />
+                    </strong>
+                    <small>
+                      {title(x)} · {origin(x)}
+                    </small>
+                    {hit.description && <span className="plugin-desc">{hit.description}</span>}
+                  </span>
+                ) : (
+                  <Summary item={x} />
+                )}
+                {hit.members?.length ? <small>命中 Skill · {hit.members.join('、')}</small> : null}
+                <small>
+                  {[x.category, ...x.tags].filter(Boolean).join(' · ')}{' '}
+                  {new Date(x.saved).toLocaleString()} · {x.id.slice(0, 10)}
+                </small>
+              </span>
+              <ChevronRight />
+            </>
+          )
+        }}
+      />
+      {!groups.length && !state.incomplete && (
         <div className="collection-empty">
           {data.items.length ? (
             <>
               <Search />
-              <strong>没有匹配的插件</strong>
-              {reset}
+              <strong>
+                {bySkill
+                  ? query.trim() || category
+                    ? '没有匹配的 Skill'
+                    : '暂无内部 Skill'
+                  : '没有匹配的插件'}
+              </strong>
+              {(query || category) && reset}
+              {bySkill && (
+                <button className="link" onClick={() => switchView('plugins')}>
+                  切回按插件
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -1012,12 +1154,15 @@ function PluginList({
 
 export function Plugins(props: PageProps) {
   const { place, revision, back, sidebar } = props
-  const [data, setData] = useState<Listing>()
+  const [data, setData] = useState<Listing | undefined>(
+    props.initial ? { items: [props.initial.item], errors: [] } : undefined,
+  )
   const [error, setError] = useState('')
   const [attempt, retry] = useState(0)
   const reload = () => retry((n) => n + 1)
   const detail = place.id !== undefined
   useEffect(() => {
+    if (props.initial) return
     const controller = new AbortController()
     setError('')
     api<Listing>('plugins/list', {}, controller.signal)
@@ -1042,11 +1187,13 @@ export function Plugins(props: PageProps) {
         <div className="catalog-heading">
           <div className="flex">
             {sidebar}
-            <h1 tabIndex={-1}>插件库</h1>
+            <h1 tabIndex={-1} id="group-plugins">
+              插件库
+            </h1>
           </div>
           {detail && (
             <Back go={back} busy={false}>
-              返回插件库
+              {place.fromSearch ? '返回搜索结果' : '返回插件库'}
             </Back>
           )}
         </div>
@@ -1067,7 +1214,7 @@ export function Plugins(props: PageProps) {
         (item ? (
           <Detail {...props} item={item} />
         ) : (
-          <PluginList {...props} data={data} reload={reload} />
+          <PluginList {...props} revision={revision + attempt} data={data} reload={reload} />
         ))
       )}
     </div>

@@ -28,7 +28,8 @@ import { Stats } from './Stats'
 import { SkillTools } from './SkillTools'
 import './skill-tools.css'
 import { Plugins, ScanPlugins } from './Plugins'
-import { SkillCollection } from './SkillCollection'
+import { SkillCollection, CollectionHit } from './SkillCollection'
+import { useSnapshotSearch } from './SnapshotSearch'
 import { Classification } from './Classification'
 import { SkillSync } from './SkillSync'
 import { TrashDialog } from './TrashDialog'
@@ -108,7 +109,7 @@ function App() {
   const { page } = scope
   const selection = useSelection(
     data?.libraryId || '',
-    kinds.some((k) => k === page) ? 'all' : page,
+    kinds.some((k) => k === page) ? 'all' : nav.plugin?.fromSearch || page,
   )
   useEffect(() => {
     if (modal?.mode === 'classification' && !selection.active) setModal(undefined)
@@ -181,7 +182,7 @@ function App() {
     setModal({ mode: 'choose', original })
   }
   function refresh() {
-    if (nav.plugin) setPluginRefresh((n) => n + 1)
+    setPluginRefresh((n) => n + 1)
     void load().then((d) => {
       if (d) notify('已刷新资料库')
     })
@@ -299,14 +300,55 @@ function App() {
     toggleSidebar: () => (wide ? setSidebar(!sidebar) : setModal({ mode: 'index' })),
   }
   const plugins = () => go('plugins')
+  const unified = (page === 'home' || page === 'search') && !!scope.query.trim()
+  const source = unified ? scope.source || 'all' : 'personal'
+  const personal = source === 'personal' || source === 'all'
+  const shared = {
+    query: unified ? scope.query : '',
+    library: data?.libraryId,
+    revision: pluginRefresh,
+    toggle: nav.toggleHit,
+    unfold: scope.unfolded || [],
+    visit: nav.openSnapshot,
+  }
+  const pluginResults = useSnapshotSearch({
+    ...shared,
+    source: 'plugins',
+    visible: source === 'all' || source === 'plugins',
+  })
+  const collectionResults = useSnapshotSearch({
+    ...shared,
+    source: 'collection',
+    visible: source === 'all' || source === 'collection',
+  })
   const pool =
-    onHome && !hasFilters(scope) && !selection.active
+    !personal || (onHome && !hasFilters(scope) && !selection.active)
       ? []
       : candidates(notes, scoped, actions, paths).filter(
           (n) => !selection.scene || kind(n) !== 'inbox',
         )
-  const search = useDocumentSearch(data, pool, scoped, paths, current, !!modal, nav.openHit, load)
-  useResultFocus(nav.returning, search.pending, scope, data?.libraryId)
+  const search = useDocumentSearch(
+    data,
+    pool,
+    scoped,
+    paths,
+    current,
+    !!modal,
+    nav.openHit,
+    load,
+    nav.openEntry,
+    nav.toggleHit,
+  )
+  useResultFocus(
+    nav.returning,
+    nav.returning.current?.source === 'plugins'
+      ? pluginResults.restoring
+      : nav.returning.current?.source === 'collection'
+        ? collectionResults.restoring
+        : search.pending,
+    scope,
+    data?.libraryId,
+  )
   const { results } = search
   async function saved(path: string, warning?: string) {
     setModal(undefined)
@@ -328,11 +370,12 @@ function App() {
   const resultsView = (
     <Results
       scope={scoped}
+      external={unified ? { plugins: pluginResults, collection: collectionResults } : undefined}
       selection={selection}
       update={nav.update}
       notes={notes}
       results={results}
-      actions={{ ...actions, search }}
+      actions={{ ...actions, search, open: unified ? (n) => void search.entry(n) : actions.open }}
       heading={
         page === 'home'
           ? hasFilters(scope)
@@ -458,7 +501,8 @@ function App() {
                   key={data.libraryId + ':' + (nav.plugin.id ?? '')}
                   place={nav.plugin}
                   update={nav.updatePlugin}
-                  open={nav.openPlugin}
+                  open={nav.openSnapshot}
+                  initial={nav.reading?.plugin}
                   back={nav.backToPlugins}
                   sidebar={<SidebarToggle {...indexControls} />}
                   refresh={load}
@@ -501,7 +545,7 @@ function App() {
                   }
                   prepared={nav.prepared}
                   retrySearch={
-                    current.documentVersion
+                    current.documentVersion || current.position
                       ? () => {
                           closeReader()
                           void search.retry()
@@ -589,6 +633,14 @@ function App() {
         />
       )}
       {modal?.mode === 'scanPlugins' && <ScanPlugins close={close} done={plugins} />}
+      {nav.collection && (
+        <CollectionHit
+          initial={nav.reading?.collection}
+          target={nav.collection}
+          close={() => window.history.back()}
+          refresh={load}
+        />
+      )}
       {modal?.mode === 'collection' && <SkillCollection close={close} refresh={load} />}
       {modal?.mode === 'classification' && selection.active && (
         <Classification

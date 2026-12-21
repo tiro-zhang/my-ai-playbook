@@ -151,6 +151,7 @@ export function inspectPlugin(dir, listing = inventory(dir)) {
   conflict(listing.version === inventory(dir).version, '读取插件时内容变化，请重试')
   return {
     tree,
+    description: typeof meta.description === 'string' ? meta.description : '',
     info: {
       name: meta.name,
       version,

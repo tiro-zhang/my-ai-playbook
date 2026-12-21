@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import type { SnapshotTarget, Source, Reading } from './SnapshotSearch'
 import { initial, type Scope } from './Lookup'
 import { kinds, type Note, type Personal } from './model'
 import type { PreparedHit } from './PersonalSkill'
@@ -24,6 +25,14 @@ type Trail = {
   trigger?: string
 }
 export type PluginPlace = {
+  view?: 'plugins' | 'skills'
+  unfolded?: string[]
+  other?: { unfolded?: string[]; top?: number }
+  trigger?: string
+  fromSearch?: string
+  field?: string
+  position?: Place['position']
+  stamp?: string
   library?: string
   id?: string
   query: string
@@ -36,9 +45,15 @@ export type PluginPlace = {
   fileTop?: number
 }
 const pluginList = (library?: string): PluginPlace => ({ library, query: '', category: '' })
-type View = { scope: Scope; trail: Trail; full: boolean; plugin?: PluginPlace }
+type View = {
+  collection?: SnapshotTarget
+  scope: Scope
+  trail: Trail
+  full: boolean
+  plugin?: PluginPlace
+}
 type Snapshot = View & { top: number; scroll: number; grid: boolean }
-type Location = View & { prior?: Snapshot; searchDepth?: number }
+type Location = View & { owner?: string; prior?: Snapshot; searchDepth?: number }
 const blank: Trail = { past: [], future: [] }
 const routes = [
   'home',
@@ -62,6 +77,7 @@ const pos = (trail: Trail) =>
   }
 
 type ResultTarget = {
+  source?: Source
   path?: string
   top?: number
   hit?: string
@@ -113,7 +129,9 @@ export function useResultFocus(
       Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-path]')).find(
         (el) => el.dataset.path === path && el.getClientRects().length > 0,
       )
-    const target = entry || document.querySelector<HTMLElement>('.catalog-heading h1, #content')
+    const group = intent.source && document.getElementById('group-' + intent.source)
+    const target =
+      entry || group || document.querySelector<HTMLElement>('.catalog-heading h1, #content')
     target?.focus({ preventScroll: true })
     entry?.scrollIntoView({ block: 'nearest' })
   })
@@ -154,8 +172,19 @@ export function useNavigation(
   remember: (path: string) => void,
   notify: (text: string) => void,
 ) {
-  const [view, setView] = useState<Location>(start)
+  const [savedView, setView] = useState<Location>(start)
   const ready = !!library
+  const owner = useRef(library)
+  const switched =
+    ready && !!(savedView.owner || owner.current) && (savedView.owner || owner.current) !== library
+  const view: Location = switched
+    ? {
+        scope: initial(savedView.scope.page),
+        trail: blank,
+        full: false,
+        plugin: savedView.plugin ? pluginList(library) : undefined,
+      }
+    : savedView
   const [grid, setGrid] = useState(() => {
     try {
       return localStorage.view === 'grid'
@@ -173,6 +202,14 @@ export function useNavigation(
     (view.plugin.library && view.plugin.library !== library
       ? pluginList(library)
       : { ...view.plugin, library })
+  const collection = view.collection?.library === library ? view.collection : undefined
+  // Pass an already verified file through a single render. History and reload
+  // restore only the target and therefore have to verify the file again.
+  const handoff = useRef<Reading | undefined>(undefined)
+  const reading = handoff.current
+  useLayoutEffect(() => {
+    handoff.current = undefined
+  }, [view])
   const current = trail.current
   const active = current && byPath.get(current.path)
   const restore = useRef<Snapshot | undefined>(undefined)
@@ -188,6 +225,7 @@ export function useNavigation(
   function snapshot(): Snapshot {
     return {
       scope,
+      collection,
       plugin: plugin && {
         ...plugin,
         top: window.scrollY,
@@ -203,19 +241,23 @@ export function useNavigation(
   function writeHistory(state: Location, push = false) {
     // Store navigation data only. The public fragment contains no search text or document body.
     const method = push ? 'pushState' : 'replaceState'
-    window.history[method]({ playbook: state }, '', address(state))
+    window.history[method]({ playbook: { ...state, owner: library } }, '', address(state))
   }
   function navigate(next: Location, push = true) {
     const there = next.trail.current
     if (
       push &&
       (address(view) !== address(next) ||
+        view.collection !== next.collection ||
         there?.file !== current?.file ||
         there?.anchor !== current?.anchor ||
         there?.position?.offset !== current?.position?.offset)
     ) {
       const leaving = snapshot()
-      if (leaving.plugin && next.plugin?.fromList) leaving.plugin.selected = next.plugin.id
+      if (leaving.plugin && next.plugin?.fromList) {
+        leaving.plugin.selected = next.plugin.id
+        leaving.plugin.trigger = next.plugin.trigger
+      }
       writeHistory({ ...leaving, prior, searchDepth: view.searchDepth })
       if (next.prior?.plugin) next.searchDepth = (view.searchDepth || 0) + 1
       writeHistory(next, true)
@@ -240,23 +282,52 @@ export function useNavigation(
       window.scrollTo(0, 0)
       return
     }
+    if (next.query !== scope.query)
+      next = { ...next, unfolded: undefined, source: next.query.trim() ? next.source : undefined }
     setView({ ...view, scope: next })
     listing()?.scrollTo(0, 0)
   }
-  function openPlugin(id: string) {
+  function openSnapshot(target: SnapshotTarget, data: Reading) {
+    if (target.library !== library) return
+    handoff.current = data
+    if (target.source === 'collection') {
+      navigate({ ...view, collection: target })
+      return
+    }
+    const { id, file, position, trigger, stamp, field } = target
     navigate({
       scope: initial('plugins'),
       trail: blank,
       full: false,
-      plugin: { ...pluginList(library), id, fromList: true },
+      plugin: {
+        ...pluginList(library),
+        id,
+        file,
+        position,
+        trigger,
+        stamp,
+        field,
+        fromList: !!plugin,
+        fromSearch: plugin ? undefined : page,
+      },
     })
     window.scrollTo(0, 0)
+  }
+  function toggleHit(key: string) {
+    const unfolded = scope.unfolded || []
+    setView({
+      ...view,
+      scope: {
+        ...scope,
+        unfolded: unfolded.includes(key) ? unfolded.filter((x) => x !== key) : [...unfolded, key],
+      },
+    })
   }
   function updatePlugin(next: PluginPlace) {
     setView({ ...view, plugin: next })
   }
   function backToPlugins() {
-    if (plugin?.fromList) return window.history.back()
+    if (plugin?.fromList || plugin?.fromSearch) return window.history.back()
     navigate(
       { scope: initial('plugins'), trail: blank, full: false, plugin: pluginList(library) },
       false,
@@ -330,6 +401,28 @@ export function useNavigation(
     navigate(
       plugin ? { scope: initial('all'), trail: next, full: false } : { ...view, trail: next },
     )
+    if (!current) window.scrollTo(0, 0)
+  }
+  function openEntry(n: Note, position?: Position, key?: string) {
+    if (!position) return open(n)
+    const here = pos(trail)
+    if (!current) origin.current = window.scrollY
+    navigate({
+      ...view,
+      trail: {
+        past: here ? [...trail.past, here] : [],
+        current: {
+          path: n.path,
+          revision: n.revision,
+          position: { offset: position.offset, length: position.length },
+          top: 0,
+        },
+        future: [],
+        selected: n.path,
+        trigger: key,
+      },
+    })
+    remember(n.path)
     if (!current) window.scrollTo(0, 0)
   }
   function openHit(n: Note, data: PreparedHit, { offset, length }: Position, trigger: string) {
@@ -413,25 +506,51 @@ export function useNavigation(
     const pop = () => {
       const next = start()
       const saved = window.history.state?.playbook
+      if (next.owner && next.owner !== library) {
+        setView(next)
+        return
+      }
       if (typeof saved?.scroll === 'number') {
         restore.current = saved
         setGrid(saved.grid)
       }
       if (trail.current && !next.trail.current && next.scope.page === page)
         returning.current = { path: trail.selected, top: saved?.top, hit: trail.trigger }
+      if (
+        !next.plugin &&
+        !next.collection &&
+        (next.scope.page === 'search' || next.scope.page === 'home')
+      ) {
+        if (plugin?.fromSearch && plugin.library === library)
+          returning.current = { hit: plugin.trigger, top: saved?.top, source: 'plugins' }
+        if (collection)
+          returning.current = { hit: collection.trigger, top: saved?.top, source: 'collection' }
+      }
       setView(next)
     }
     window.addEventListener('popstate', pop)
     return () => window.removeEventListener('popstate', pop)
-  }, [page, trail])
+  }, [page, trail, view.plugin, collection, library])
   useLayoutEffect(() => {
     if (!ready) return
+    owner.current = library
+    if (switched) {
+      returning.current = undefined
+      restore.current = undefined
+      origin.current = 0
+      setView(view)
+      return
+    }
+    if (view.collection && !collection) {
+      setView({ ...view, collection: undefined })
+      return
+    }
     if (view.plugin && view.plugin.library !== library) {
       setView({ ...view, plugin })
       return
     }
     writeHistory(view)
-  }, [view, library])
+  }, [savedView, library])
   useLayoutEffect(() => {
     if (!ready) return
     const previous = restore.current
@@ -447,12 +566,16 @@ export function useNavigation(
     const focused = document.activeElement
     if (!current.file || previous || focused === document.body || focused?.closest('.reading'))
       el.focus({ preventScroll: true })
-    if (!current.file) restorePaper(current, active?.info.headings || [])
+    if (!current.file && (!current.position || current.resume))
+      restorePaper(current, active?.info.headings || [])
   }, [current, page, ready])
   return {
     scope,
     plugin,
-    openPlugin,
+    openSnapshot,
+    reading,
+    collection,
+    toggleHit,
     updatePlugin,
     backToPlugins,
     trail,
@@ -472,6 +595,7 @@ export function useNavigation(
     openFile,
     prepared,
     openHit,
+    openEntry,
     follow,
     travel,
     closeReader,

@@ -11,7 +11,7 @@ type SearchEntry = {
 }
 export function searchable(
   note: SearchEntry,
-): Record<'标题' | '路径' | '场景' | '工具' | '标签' | '正文', string>
+): Record<'标题' | '路径' | '场景' | '工具' | '标签' | '描述' | '正文', string>
 export function matchCandidates<
   Entry extends SearchEntry,
   Hit extends { path: string; matched: number[] },

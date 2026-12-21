@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN" data-generated-by="my-render-design-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>统一搜索与插件浏览</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&amp;icon_names=account_tree,code,database,folder,route&amp;display=block">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/styles/github.min.css" media="(prefers-color-scheme: light)">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+  <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/highlight.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --system-accent: #147568;
+      --accent: var(--project-accent, var(--system-accent));
+      --page: #f7f8fa;
+      --panel: #fff;
+      --soft: #eff1f5;
+      --ink: #172132;
+      --muted: #515d6d;
+      --line: #d9dee7;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--page);
+      color: var(--ink);
+    }
+    @supports (color: AccentColor) {
+      :root { --system-accent: AccentColor; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #12161e;
+        --panel: #1a202b;
+        --soft: #222a38;
+        --ink: #edf0f5;
+        --muted: #b1bdd0;
+        --line: #384353;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      max-width: 76rem;
+      margin: 0 auto;
+      padding: 0 clamp(1rem, 4vw, 3.5rem);
+      line-height: 1.7;
+      accent-color: var(--accent);
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: .25em; }
+    p, ul { margin: .6rem 0 0; }
+    h1, h2, h3 { margin: 0; line-height: 1.25; }
+    h1 { font-size: clamp(2.35rem, 4.4vw, 3.75rem); letter-spacing: -.045em; text-wrap: balance; }
+    h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
+    h3 { font-size: 1.12rem; }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: clamp(1.25rem, 4vw, 3rem);
+      align-items: center;
+      padding-block: clamp(2.5rem, 8vw, 6rem) clamp(1.75rem, 5vw, 3.5rem);
+      border-top: 4px solid var(--accent);
+    }
+    .eyebrow { margin: 0 0 .8rem; color: var(--muted); font-size: .85rem; font-weight: 650; }
+    .lead { max-width: 32em; margin-top: 1rem; color: var(--muted); font-size: 1.1rem; }
+    .hero-graphic, .diagram, .table-scroll {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--panel);
+    }
+    .hero-graphic { margin: 0; padding: clamp(.6rem, 1.6vw, 1.15rem); }
+    .hero-graphic svg { display: block; width: 100%; height: auto; color: var(--ink); }
+    .hero-graphic .track { fill: none; stroke: var(--line); }
+    .hero-graphic .route { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+    .hero-graphic .arrow { fill: var(--accent); }
+    .hero-graphic .node { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+    .hero-graphic .node-primary { fill: var(--soft); stroke: var(--accent); stroke-width: 2; }
+    .hero-graphic .node-kind { fill: var(--muted); font-size: 15px; }
+    .hero-graphic .node-label { fill: currentColor; font-size: 21px; font-weight: 650; }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem 1.25rem;
+      padding-block: .8rem;
+      border-block: 1px solid var(--line);
+      font-size: .92rem;
+    }
+    main { padding-bottom: 4rem; }
+    section { padding-block: clamp(1.55rem, 4vw, 2.75rem); border-bottom: 1px solid var(--line); }
+    section > p, section > ul { max-width: 58em; }
+    section > h3 { margin-top: 1.4rem; }
+    figure { margin: 1rem 0 0; }
+    .diagram, .table-scroll { padding: clamp(.75rem, 2vw, 1.25rem); }
+    .diagram-output, .table-scroll, pre { overflow-x: auto; }
+    .diagram-output > svg {
+      display: block;
+      width: clamp(calc(var(--diagram-width) * .85), 100%, var(--diagram-width));
+      max-width: none !important;
+      height: auto;
+      margin-inline: auto;
+    }
+    figcaption, summary { color: var(--muted); font-size: .9rem; }
+    .diagram-output:not([hidden]) + figcaption { margin-top: .8rem; }
+    summary { cursor: pointer; margin-top: .45rem; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: .5rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    pre, code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+    pre {
+      margin: .7rem 0 0;
+      padding: .9rem 1rem;
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      background: var(--soft);
+      font-size: .88rem;
+      line-height: 1.6;
+      tab-size: 2;
+    }
+    pre > code.hljs { padding: 0; background: transparent; }
+    :not(pre) > code { overflow-wrap: anywhere; }
+    .material-symbols-outlined { display: none; }
+    .symbols-ready .material-symbols-outlined {
+      display: inline-block;
+      margin-inline-end: .4rem;
+      vertical-align: -.12em;
+      color: var(--muted);
+      font: normal 1.25rem/1 "Material Symbols Outlined";
+      font-feature-settings: "liga";
+      white-space: nowrap;
+    }
+    @media (max-width: 46rem) {
+      .hero { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">技术方案 · 开发者审阅</p>
+      <h1>统一搜索与插件浏览</h1>
+      <p class="lead">输入一次，在个人资料、插件和开源收藏中找到可核对的原文。</p>
+    </div>
+    <figure class="hero-graphic">
+      <svg viewBox="0 0 530 230" role="img" aria-labelledby="hero-title hero-desc">
+        <title id="hero-title">从输入到原文</title>
+        <desc id="hero-desc">三个来源分别匹配，折叠后仍定位确定版本。</desc>
+        <defs>
+          <marker id="hero-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path class="arrow" d="M0 0 L8 4 L0 8 Z"></path>
+          </marker>
+        </defs>
+        <path class="track" d="M18 43H512 M18 187H512 M265 16V214" stroke-dasharray="4 5"></path>
+        <path class="route" d="M145 116H186" marker-end="url(#hero-arrow)"></path>
+        <path class="route" d="M342 116H382" marker-end="url(#hero-arrow)"></path>
+        <rect class="node" x="14" y="81" width="130" height="70" rx="10"></rect>
+        <rect class="node-primary" x="187" y="69" width="155" height="94" rx="12"></rect>
+        <rect class="node" x="384" y="81" width="132" height="70" rx="10"></rect>
+        <g text-anchor="middle">
+          <text class="node-kind" x="79" y="105">本机</text>
+          <text class="node-label" x="79" y="131">关键词</text>
+          <text class="node-kind" x="265" y="105">分来源</text>
+          <text class="node-label" x="265" y="131">匹配与排序</text>
+          <text class="node-kind" x="450" y="105">核验版本</text>
+          <text class="node-label" x="450" y="131">原文位置</text>
+        </g>
+      </svg>
+      <figcaption>查找只读。个人整理、提取和安装仍各自确认。</figcaption>
+    </figure>
+  </header>
+  <nav aria-label="页内目录">
+    <a href="#entry">三组独立读取</a><a href="#model">版本与归属</a><a href="#rank">匹配与折叠</a><a href="#open">定位与返回</a><a href="#files">主要变更</a>
+  </nav>
+  <main>
+    <section id="entry"><h2><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>三组独立读取</h2><figure class="diagram" data-diagram><div class="diagram-output" tabindex="0" hidden></div><figcaption>个人资料先显示。插件与收藏分来源检索，失败时可以单独重试。</figcaption><details><summary>查看图源</summary><pre data-mermaid>flowchart LR
+  accTitle: 首页与插件库的查找范围
+  A[首页和全库] --&gt; B[个人候选与附件]
+  A --&gt; C[插件快照]
+  A --&gt; D[本地收藏]
+  E[插件库] --&gt; C
+  B --&gt; F[个人阅读与整理]
+  C --&gt; G[插件和内部 Skill]
+  D --&gt; H[收藏详情]</pre></details></figure><p>输入法组词和空查询不派发请求。后台限制并发、每页文件数与片段大小。切库或改词时取消旧请求并丢弃迟到的结果。</p></section>
+<section id="model"><h2><span class="material-symbols-outlined" aria-hidden="true">database</span>版本与归属</h2><ul><li>个人资料按相对路径和记录版本核对，附件另查文件身份。</li><li>插件按来源键和名称折叠，成员加完整入口路径。最深的已声明目录决定文档归属，错误成员的文档不能归给父插件。</li><li>收藏按仓库和目录确定标识。复核本地固定提交、清单和标注版本。许可文件保留独立查阅入口。</li></ul></section>
+<section id="rank"><h2><span class="material-symbols-outlined" aria-hidden="true">folder</span>匹配与折叠</h2><figure class="diagram" data-diagram><div class="diagram-output" tabindex="0" hidden></div><figcaption>同档先比较名称覆盖词数，再比较收录或更新时间，最后用稳定标识决定顺序。</figcaption><details><summary>查看图源</summary><pre data-mermaid>flowchart TD
+  accTitle: 逐版本计算满足全部词的最强依据
+  A[限制当前版本的分类] --&gt; B{名称或描述够用}
+  B --&gt;|是| C[第一档]
+  B --&gt;|否| D{加入口与属性够用}
+  D --&gt;|是| E[第二档]
+  D --&gt;|否| F{一份附件能补足}
+  F --&gt;|是| G[第三档]
+  F --&gt;|否| H[排除]</pre></details></figure><h3>keywords.mjs · 匹配伪代码</h3><pre tabindex="0"><code class="language-javascript">function rank(words, title, description, other, document) {
+  const named = w =&gt; title.includes(w)
+  const core = w =&gt; named(w) || description.includes(w)
+  const missing = words.filter(w =&gt; !core(w) &amp;&amp; !other.some(field =&gt; field.includes(w)))
+  if (missing.length &amp;&amp; !missing.every(w =&gt; document?.has(w))) return null
+  return { tier: missing.length ? 2 : words.every(core) ? 0 : 1,
+           score: words.filter(named).length }
+}</code></pre></section>
+<section id="open"><h2><span class="material-symbols-outlined" aria-hidden="true">route</span>定位与返回</h2><figure class="diagram" data-diagram><div class="diagram-output" tabindex="0" hidden></div><figcaption>标题到入口，片段到原文件。浏览历史只记录必要标识、位置和查询条件。</figcaption><details><summary>查看图源</summary><pre data-mermaid>sequenceDiagram
+  accTitle: 点击片段后核验原件再导航
+  participant R as 结果页
+  participant S as 本地服务
+  participant V as 阅读区
+  R-&gt;&gt;S: 版本与包内文件
+  alt 原件仍可核验
+    S--&gt;&gt;R: 对应文件内容
+    R-&gt;&gt;V: 保存来路并定位原文
+    V--&gt;&gt;R: 恢复条件和触发位置
+  else 已失效
+    S--&gt;&gt;R: 提示重新检索
+  end</pre></details></figure><h3>Navigation.ts · 打开伪代码</h3><pre tabindex="0"><code class="language-javascript">async function open(target, request) {
+  const verified = await readVersion(target).catch(() =&gt; null)
+  if (request !== currentRequest || request.signal.aborted) return
+  if (!verified) return showRetry(target.source)
+  saveTriggerAndScroll()
+  enterDetail(target.id, target.file, target.position)
+}</code></pre></section>
+<section id="files"><h2><span class="material-symbols-outlined" aria-hidden="true">code</span>主要变更</h2><pre tabindex="0"><code class="language-diff">! web/shared/keywords.mjs
++ web/shared/excerpts.mjs
++ web/shared/snapshot-results.mjs
+! web/server/main.mjs
+! web/server/skill-documents.mjs
+! web/server/plugin-library.mjs
+! web/server/skill-collection.mjs
++ web/server/search-queue.mjs
+! web/server/document-scan.mjs
++ web/server/snapshot-search.mjs
++ web/server/snapshot-scan.mjs
++ web/src/SnapshotSearch.tsx
+! web/src/main.tsx
+! web/src/Discovery.tsx
+! web/src/Navigation.ts
+! web/src/Plugins.tsx
+! web/src/SkillCollection.tsx
+! web/src/Reader.tsx
+! web/src/DocumentSearch.tsx
++ web/src/SnapshotFile.tsx
++ web/src/snapshot-search.css</code></pre><p>共用字面匹配与片段坐标，保留不同来源的文件核验和写入确认。沿用本机快照，无需迁移或持久索引。遇到旧服务先保留个人结果，并提示重启工作台。</p></section>
+  </main>
+  <script type="module">
+    window.hljs?.highlightAll();
+    document.fonts.load('20px "Material Symbols Outlined"').then(fonts => {
+      if (fonts.length) document.documentElement.classList.add('symbols-ready');
+    }).catch(() => {});
+
+    const diagrams = [...document.querySelectorAll('[data-diagram]')];
+    if (diagrams.length) {
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.esm.min.mjs');
+        const colorScheme = matchMedia('(prefers-color-scheme: dark)');
+        let pending = Promise.resolve();
+        let renderedTheme;
+
+        async function renderDiagrams() {
+          const theme = colorScheme.matches ? 'dark' : 'neutral';
+          if (theme === renderedTheme) return;
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'strict',
+            suppressErrorRendering: true,
+            htmlLabels: false,
+            theme,
+            fontFamily: getComputedStyle(document.body).fontFamily
+          });
+          for (const [index, figure] of diagrams.entries()) {
+            const output = figure.querySelector('.diagram-output');
+            const source = figure.querySelector('[data-mermaid]');
+            try {
+              const { svg } = await mermaid.render(`review-${theme}-${index + 1}`, source.textContent.trim());
+              output.innerHTML = svg;
+              const drawing = output.querySelector('svg');
+              drawing.style.setProperty('--diagram-width', `${drawing.viewBox.baseVal.width}px`);
+              output.hidden = false;
+              source.closest('details').hidden = true;
+            } catch (error) {
+              output.hidden = true;
+              source.closest('details').hidden = false;
+              console.warn('图表未能绘制', error);
+            }
+          }
+          renderedTheme = theme;
+        }
+
+        function scheduleRender() {
+          pending = pending.then(renderDiagrams);
+        }
+
+        colorScheme.addEventListener('change', scheduleRender);
+        scheduleRender();
+      } catch (error) {
+        console.warn('图表组件未能加载', error);
+      }
+    }
+  </script>
+</body>
+</html>

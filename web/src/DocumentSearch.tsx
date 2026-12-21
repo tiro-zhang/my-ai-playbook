@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, FileText, RotateCcw } from 'lucide-react'
 import { api, entryRef, kind, type Data, type EntryRef, type Note } from './model'
+import { excerpts } from '../shared/excerpts.mjs'
 import { Highlight, matchCandidates, type Scope } from './Lookup'
 import { prepareHit, type PreparedHit } from './PersonalSkill'
 import type { Place } from './Navigation'
@@ -36,14 +37,14 @@ const route = 'assets/skill-document-search'
 const hitKey = (doc: DocumentHit, p: Position) =>
   JSON.stringify([doc.path, doc.file, doc.documentVersion, p.offset])
 
-function anchor() {
+export function anchor() {
   const listing = document.querySelector<HTMLElement>('.listing')
   const parent = listing?.scrollTop ? listing : window
   const top = parent === window ? 0 : listing!.getBoundingClientRect().top
   if ((listing?.scrollTop || window.scrollY) === 0) return
-  const first = Array.from(document.querySelectorAll<HTMLElement>('.result-set article')).find(
-    (a) => a.getBoundingClientRect().bottom > top && a.offsetHeight,
-  )
+  const first = Array.from(
+    document.querySelectorAll<HTMLElement>('.result-set article,.plugin-list article'),
+  ).find((a) => a.getBoundingClientRect().bottom > top && a.offsetHeight)
   if (!first || first.getBoundingClientRect().top > top + 32) return
   const before = first.getBoundingClientRect().top
   return () => {
@@ -60,11 +61,20 @@ export function useDocumentSearch(
   blocked: boolean,
   openHit: (note: Note, prepared: PreparedHit, position: Position, key: string) => void,
   reload: () => Promise<Data | undefined>,
+  openEntry: (note: Note, position?: Position, key?: string) => void,
+  toggle: (key: string) => void,
 ) {
   const items = scope.query.trim()
     ? candidates.filter((n) => kind(n) === 'skills').map(entryRef)
     : []
-  const signature = JSON.stringify([data?.libraryId, scope, items])
+  const signature = JSON.stringify([
+    data?.libraryId,
+    scope.page,
+    scope.query,
+    scope.filters,
+    scope.unassigned,
+    items,
+  ])
   const [round, retry] = useState(0)
   const session = useMemo<Session>(() => {
     const batches = []
@@ -73,7 +83,7 @@ export function useDocumentSearch(
     return { batches, signature, round }
   }, [signature, data?.notes, round])
   const [response, setResponse] = useState<Result>()
-  const [expanded, setExpanded] = useState(new Set<string>())
+  const expanded = useMemo(() => new Set(scope.unfolded), [scope.unfolded])
   const [failure, setFailure] = useState<{ key: string; message: string }>()
   const [opening, setOpening] = useState('')
   const [loadingMore, setLoadingMore] = useState('')
@@ -84,9 +94,6 @@ export function useDocumentSearch(
   const pending = result?.pending ?? !!session.batches.length
   const issues = result?.issues || []
   const matched = matchCandidates(candidates, scope, history, result?.documents)
-  useLayoutEffect(() => {
-    setExpanded(new Set())
-  }, [signature])
   useLayoutEffect(() => {
     setFailure(undefined)
     setLoadingMore('')
@@ -214,12 +221,31 @@ export function useDocumentSearch(
       if (!controller.signal.aborted) setOpening('')
     }
   }
-  function toggle(path: string) {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(path)) next.add(path)
-      return next
-    })
+  async function entry(note: Note, position?: Position, key = note.path) {
+    openingRef.current?.abort()
+    const task = new AbortController()
+    openingRef.current = task
+    const focus = document.activeElement
+    setOpening(key)
+    setFailure(undefined)
+    try {
+      const library = await api<Data>('library', undefined, task.signal)
+      if (
+        task.signal.aborted ||
+        (document.activeElement !== focus && document.activeElement !== document.body)
+      )
+        return
+      if (
+        library.libraryId !== data?.libraryId ||
+        !library.notes.some((n) => n.path === note.path && n.revision === note.revision)
+      )
+        throw Error()
+      openEntry(note, position, key)
+    } catch {
+      if (!task.signal.aborted) setFailure({ key: note.path, message: '内容已变化，请重新检索' })
+    } finally {
+      if (!task.signal.aborted) setOpening('')
+    }
   }
   return {
     ...matched,
@@ -229,10 +255,13 @@ export function useDocumentSearch(
     toggle,
     loadingMore,
     opening,
+    entry,
     more,
     open,
     failure,
     retry: async () => {
+      if (document.activeElement?.closest('.hit-failure'))
+        document.getElementById('group-personal')?.focus({ preventScroll: true })
       retry((n) => n + 1)
       await reload()
     },
@@ -285,7 +314,88 @@ function RetryHit({ search }: { search: SearchState }) {
   )
 }
 
+function EntryMatches({
+  note,
+  words,
+  search,
+}: {
+  note: Note
+  words: string[]
+  search: SearchState
+}) {
+  const group = 'entry:' + note.path
+  const expanded = search.expanded.has(group)
+  const { positions, more } = useMemo(() => {
+    // Mask internal annotations without shifting any source coordinates.
+    const text = note.content.replace(/^<!-- playbook:v1 .* -->\r?$/gm, (s) => ' '.repeat(s.length))
+    const positions: Position[] = []
+    let more: number | undefined
+    do {
+      const page = excerpts(words, '.md', text, false, more)
+      if (!page) break
+      positions.push(...page.positions.filter((p) => p.offset >= 0))
+      more = page.more
+    } while (more !== undefined && search.expanded.has(group + ':' + more))
+    return { positions, more }
+  }, [note.content, words.join(' '), search.expanded])
+  const failed = search.failure?.key === note.path
+  if (!positions.length && !failed) return null
+  return (
+    <div className="doc-hits entry-hits">
+      {(expanded ? positions : positions.slice(0, 1)).map((p) => {
+        const key = JSON.stringify([note.path, note.revision, p.offset])
+        return (
+          <button
+            className="entry-spot"
+            data-hit={key}
+            key={key}
+            aria-busy={search.opening === key}
+            onClick={() => void search.entry(note, p, key)}
+          >
+            <span>正文 · 第 {p.line} 行</span>
+            <span>
+              <Highlight text={p.snippet} words={words} />
+            </span>
+          </button>
+        )
+      })}
+      {positions.length > 1 && (
+        <div className="doc-expand">
+          <button className="link" aria-expanded={expanded} onClick={() => search.toggle(group)}>
+            <ChevronDown />
+            {expanded ? '收起正文命中' : '展开正文命中'} · {positions.length}
+            {more ? '+' : ''} 处
+          </button>
+          {expanded && more !== undefined && (
+            <button className="link" onClick={() => search.toggle(group + ':' + more)}>
+              更多正文位置
+            </button>
+          )}
+        </div>
+      )}
+      {failed && <RetryHit search={search} />}
+    </div>
+  )
+}
 export function DocumentMatches({
+  note,
+  words,
+  search,
+}: {
+  note: Note
+  words: string[]
+  search?: SearchState
+}) {
+  if (!words.length || !search) return null
+  return (
+    <>
+      <EntryMatches note={note} words={words} search={search} />
+      <AttachmentMatches note={note} words={words} search={search} />
+    </>
+  )
+}
+
+function AttachmentMatches({
   note,
   words,
   search,
