@@ -3,6 +3,8 @@ import { OrganizeResults, selectionFor, type SelectionState } from './Selection'
 import {
   Bookmark,
   Puzzle,
+  Activity,
+  RefreshCw,
   Settings2,
   FolderInput,
   ScanLine,
@@ -30,6 +32,7 @@ import { SourceTabs, SnapshotGroup, type SnapshotState } from './SnapshotSearch'
 import { SearchStatus } from './DocumentSearch'
 import { Scenes, chooseScene, useScenes } from './Scenes'
 import { useTasks } from './TaskLibrary'
+import { useCare } from './Care'
 import { sceneLabel } from '../shared/scenes.mjs'
 import { ActionMenu, type Choice } from './ActionMenu'
 import { type Dimension, type Scope, terms, keys, initial, dimensions } from './Lookup'
@@ -52,6 +55,7 @@ export function AssetIndex({
   update: (next: Scope) => void
   plugins: () => void
 }) {
+  const care = useCare()
   const selectType = (category: string[]) =>
     update({ ...scope, page: 'all', filters: { ...scope.filters, category } })
   const active = scope.filters.category
@@ -77,6 +81,17 @@ export function AssetIndex({
         <button aria-current={scope.page === 'plugins' ? 'page' : undefined} onClick={plugins}>
           <Puzzle />
           插件库
+        </button>
+      </div>
+      <h2>资产管理</h2>
+      <div role="group" aria-label="资产维护">
+        <button onClick={() => care({ type: 'status' })}>
+          <RefreshCw />
+          同步状态
+        </button>
+        <button onClick={() => care({ type: 'health' })}>
+          <Activity />
+          健康检查
         </button>
       </div>
       <h2>场景</h2>

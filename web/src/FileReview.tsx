@@ -28,6 +28,7 @@ export type Outcome = {
   status: string
   error?: string
   warning?: string
+  checked?: boolean
   detail?: string
 }
 export type PanelProps = { close: () => void; refresh: () => Promise<unknown> }
@@ -145,6 +146,7 @@ export function Results({
               <strong>{item.name}</strong>
               {item.error && <p>{item.error}</p>}
               {item.detail && <p>{item.detail}</p>}
+              {item.checked && <p>写后复核 · 两端内容一致</p>}
               {item.warning && <Warning>{item.warning}</Warning>}
             </div>
             <b>{outcomes[item.status]}</b>
@@ -247,6 +249,9 @@ export function usePlan<T>(
       try {
         const response = await api<{ results: Outcome[] }>(channel + '/commit', { token: id })
         setResults(response.results)
+      } catch (e) {
+        if (channel !== 'skill-sync' || (e instanceof Error && 'status' in e)) throw e
+        throw new Error('无法确认写入结果，请重新检查两端，勿重复提交。')
       } finally {
         setPlan(undefined)
         await refresh()

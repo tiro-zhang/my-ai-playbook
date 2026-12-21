@@ -6,7 +6,7 @@ import { bytes, Warning, type FileEntry, type Manifest } from './FileReview'
 import type { Sources } from './SkillTools'
 export type Root = string
 export type Status = 'new' | 'same' | 'changed' | 'blocked'
-type Change = {
+export type Change = {
   path: string
   action: 'add' | 'change' | 'mode' | 'remove'
   before?: FileEntry
@@ -36,22 +36,25 @@ export type Skill = Manifest & {
 }
 const labels = { add: '新增', change: '修改', mode: '权限变化', remove: '覆盖后移除' }
 const replacesType = ({ before, after }: Change) => before && after && before.type !== after.type
-type Contents = {
-  before?: { text?: string; binary?: boolean }
-  after?: { text?: string; binary?: boolean }
-}
+type Side = { text?: string; binary?: boolean; reason?: string }
+type Contents = { before?: Side; after?: Side }
 
-function FileChange({
+export function FileChange({
   item,
   token,
   id,
   channel,
-}: {
-  channel: string
-  item: Change
-  token: string
-  id: string
-}) {
+  versions,
+  comparison,
+}: { item: Change; comparison?: [string, string] } & (
+  | { channel: string; token: string; id: string; versions?: never }
+  | {
+      channel?: never
+      token?: never
+      id?: never
+      versions: { query: object; left: string; right: string; expand: boolean }
+    }
+)) {
   const [text, setText] = useState<Contents>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -60,7 +63,11 @@ function FileChange({
     setBusy(true)
     setError('')
     try {
-      setText(await api<Contents>(channel + '/diff', { token, id, path: item.path }))
+      setText(
+        versions
+          ? await api<Contents>('history/diff', { ...versions.query, file: item.path })
+          : await api<Contents>(channel + '/diff', { token, id, path: item.path }),
+      )
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -78,6 +85,7 @@ function FileChange({
   const after = text?.after?.text?.split('\n')
   return (
     <details
+      open={versions?.expand || undefined}
       className={'diff-line ' + (replace ? 'remove' : item.action)}
       onToggle={(e) => {
         if (e.currentTarget.open) void expand()
@@ -85,7 +93,17 @@ function FileChange({
     >
       <summary>
         <ChevronRight />
-        <b>{replace ? '类型替换' : labels[item.action]}</b>
+        <b>
+          {replace
+            ? '类型替换'
+            : comparison && item.action === 'remove'
+              ? '仅左侧'
+              : comparison && item.action === 'add'
+                ? '仅右侧'
+                : versions && item.action === 'remove'
+                  ? '移除'
+                  : labels[item.action]}
+        </b>
         <span>{item.path}</span>
         <small>
           {replace
@@ -108,7 +126,17 @@ function FileChange({
             const others = left ? after : before
             return (
               <section key={side}>
-                <strong>{left ? '当前目标' : '写入后'}</strong>
+                <strong>
+                  {comparison
+                    ? comparison[left ? 0 : 1]
+                    : versions
+                      ? left
+                        ? versions.left
+                        : versions.right
+                      : left
+                        ? '当前目标'
+                        : '写入后'}
+                </strong>
                 {f?.type === 'file' ? (
                   <>
                     <p>
@@ -117,20 +145,26 @@ function FileChange({
                         ' · ' + mode(f) + ' · 执行位 ' + f.exec.toString(8).padStart(3, '0')}
                     </p>
                     {lines ? (
-                      <pre tabIndex={0}>
+                      <pre
+                        tabIndex={0}
+                        aria-label={versions ? (left ? '左侧原文' : '右侧原文') : undefined}
+                      >
                         {lines.map((l, i) => (
                           <span
                             className={others?.[i] === l ? '' : left ? 'old-line' : 'new-line'}
                             key={i}
                           >
                             <i>{i + 1}</i>
-                            {l}
+                            {versions ? l.replace(/\r$/, '') : l}
+                            {versions && i + 1 < lines.length && (
+                              <em className="line-ending">{l.endsWith('\r') ? 'CRLF' : 'LF'}</em>
+                            )}
                             {'\n'}
                           </span>
                         ))}
                       </pre>
                     ) : (
-                      <p>二进制文件</p>
+                      <p>{text[side]?.reason || '二进制文件'}</p>
                     )}
                     <small>SHA-256 {f.hash}</small>
                   </>
@@ -206,7 +240,8 @@ export function SkillReview({
       )}
       {row.history && (
         <p className="manage-sub collection-info">
-          确认覆盖时将旧 SKILL.md 保存在本机 {row.history}，不含附件。已验证的个人版更新后需复查。
+          确认覆盖时将旧 SKILL.md 保存在本机 {row.history}
+          。版本历史另存完整个人包。已验证的个人版更新后需复查。
         </p>
       )}
       {row.managed && (

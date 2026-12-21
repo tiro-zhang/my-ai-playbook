@@ -348,3 +348,33 @@ export function publishLinks(path, content, publish) {
   }
   return header + result
 }
+
+// Keep only destinations used in the rendered document. Unused definitions,
+// inline examples and fenced samples are not links to check.
+export function localReferences(path, text) {
+  const { nodes, header } = split(text)
+  const definitions = new Map(),
+    references = []
+  function visit(node) {
+    if (node.type === 'definition' && !definitions.has(node.identifier))
+      definitions.set(node.identifier, node.url)
+    if (['link', 'image', 'linkReference', 'imageReference'].includes(node.type))
+      references.push(node)
+    node.children?.forEach(visit)
+  }
+  nodes.forEach(visit)
+  const offset = header.split('\n').length - 1
+  const result = []
+  for (const node of references) {
+    const href = node.url ?? definitions.get(node.identifier)
+    if (!href || /^(?:#|\/\/|[a-z][\w.+-]*:)/i.test(href)) continue
+    const target = destination(path, href)
+    if (target === path) continue
+    result.push({
+      target,
+      line: node.position.start.line + offset,
+      image: node.type.startsWith('image'),
+    })
+  }
+  return result
+}

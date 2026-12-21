@@ -14,6 +14,7 @@
 
 | 需求 | 标题 | 规格 | 优先级 | 说明 |
 |---|---|---|---|---|
+| 988 | [AI Playbook V2.4 版本管理、同步状态与健康检查](988-upgrade-playbook-v2-4/BRIEF.md) | standard | P1 | 回看和恢复八类资产，核对各工具 Skill 副本，定位问题并复检 |
 | 989 | [AI Playbook V2.3 资产关联与场景化组合](989-upgrade-playbook-v2-3/BRIEF.md) | standard | P1 | 双向关联个人资产，按场景保存任务清单，查看配套能力并核对复制材料 |
 | 990 | [AI Playbook V2.2 统一搜索与插件浏览](990-upgrade-playbook-v2-2/BRIEF.md) | standard | P1 | 按来源查找个人资料、插件和开源收藏的原文，支持按 Skill 浏览插件与选择命中版本 |
 | 991 | [插件库独立页面](991-separate-plugin-library/BRIEF.md) | standard | P1 | 在资产库侧栏独立浏览插件快照，保留扫描、提取和安装流程 |

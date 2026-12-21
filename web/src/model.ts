@@ -85,6 +85,7 @@ export interface Note {
 }
 export type Data = {
   libraryId: string
+  unavailable?: string[]
   notes: Note[]
   favorites: string[]
   folders: Record<Kind, string[]>

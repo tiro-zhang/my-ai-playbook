@@ -1,22 +1,13 @@
-import fs from 'node:fs'
 import { homedir } from 'node:os'
-import { randomUUID } from 'node:crypto'
 import { join, dirname } from 'node:path'
-import { resolve, check, stat, atomic, hash } from './files.mjs'
+import { check, stat, hash } from './files.mjs'
 import { plans, exact, locked, message, conflict, execute } from './operations.mjs'
-import { snapshot, moveFree, removeKnown, contentVersion } from './trees.mjs'
-import {
-  compare,
-  copyPack,
-  fileDiff,
-  assetPath,
-  pack,
-  personalName,
-  verifyPersonal,
-} from './skill-packages.mjs'
-import { skillTools, identity, workDir } from './skill-tools.mjs'
+import { pending, publishPackage } from './publish-package.mjs'
+import { compare, fileDiff, pack, personalName, verifyPersonal } from './skill-packages.mjs'
+import { skillTools, identity } from './skill-tools.mjs'
 import { inventory, linkTarget } from './skill-inventory.mjs'
 import { isSlug } from './skill-header.mjs'
+import { syncStatus } from './sync-status.mjs'
 
 function location(dir) {
   let base = dir
@@ -24,35 +15,26 @@ function location(dir) {
   return [base, identity(base)].join(':')
 }
 
-function pending(dir, name, own) {
-  if (!stat(dir)) return
-  for (const id of fs.readdirSync(dir)) {
-    if (id === own || !workDir.test(id)) continue
-    const path = join(dir, id)
-    if (!stat(path)?.isDirectory()) continue
-    let record
-    try {
-      const file = join(path, 'state.json')
-      const s = stat(file)
-      if (s?.isFile() && s.nlink === 1 && s.size < 4096)
-        record = JSON.parse(fs.readFileSync(file, 'utf8'))
-    } catch {}
-    if (!isSlug(record?.name) || record.name === name)
-      conflict(false, '待恢复，请先核对 ' + id + ' 中的 previous 和 new')
-  }
-}
-
 export function skillSync(project, db, home = homedir(), collection, plugins) {
   const registry = skillTools(project, home),
     observed = new Map()
   const scan = (input) => inventory(registry, db, observed, input)
+  const tracking = syncStatus(project, db, registry, observed)
+  const { status, refresh, impact } = tracking
 
   const { tools, toolPreview, toolCommit, toolCancel } = registry
   return {
     scan,
-    ...(plugins ? { extract: transfers(project, db, registry, observed, plugins, true) } : {}),
-    ...transfers(project, db, registry, observed),
-    ...(collection ? { use: transfers(project, db, registry, observed, collection) } : {}),
+    status,
+    refresh,
+    impact,
+    ...(plugins
+      ? { extract: transfers(project, db, registry, observed, tracking, plugins, true) }
+      : {}),
+    ...transfers(project, db, registry, observed, tracking),
+    ...(collection
+      ? { use: transfers(project, db, registry, observed, tracking, collection) }
+      : {}),
     tools,
     toolPreview,
     toolCommit,
@@ -60,7 +42,7 @@ export function skillSync(project, db, home = homedir(), collection, plugins) {
   }
 }
 
-function transfers(project, db, registry, observed, collection, extract = false) {
+function transfers(project, db, registry, observed, tracking, collection, extract = false) {
   const tokens = plans()
   function inspect(item, own) {
     const rows = registry.rows()
@@ -79,8 +61,9 @@ function transfers(project, db, registry, observed, collection, extract = false)
     const related = incoming ? [] : rows.filter((t) => t.path === selected[0].path)
     const linked = []
     if (!incoming) {
-      for (const [id, links] of observed) {
-        if (links.get(name) !== join(dest, name)) continue
+      const readers = new Set(tracking.linkedReaders(rows, selected[0], name))
+      for (const [id, links] of observed) if (links.get(name) === join(dest, name)) readers.add(id)
+      for (const id of readers) {
         const reader = rows.find((t) => t.id === id && t.active && t.enabled)
         if (!reader) continue
         const dir = roots(id)
@@ -257,86 +240,6 @@ function transfers(project, db, registry, observed, collection, extract = false)
     return fileDiff(current(item), input.path)
   }
 
-  function publish(item, live, dir) {
-    const destination = join(dir, item.name)
-    const id = '.playbook-sync-' + randomUUID()
-    const work = join(dir, id)
-    const staged = join(work, 'new'),
-      backup = join(work, 'previous')
-    const log = join(work, 'state.json')
-    let journal
-    function record(phase) {
-      const next = JSON.stringify({ phase, name: item.name, target: item.to })
-      atomic(log, next, journal && hash(journal))
-      journal = next
-    }
-    const recovery = '请核对目标目录中的 ' + id + '，previous 为原版，new 为暂存版'
-    const expected = contentVersion(live.expected)
-    let installed = false,
-      verified = false
-    const result = { status: item.action === 'create' ? 'created' : 'updated' }
-    fs.mkdirSync(work, { mode: 0o700 })
-    try {
-      record('copy')
-      copyPack(live.source, live.text, staged)
-      check(snapshot(staged).digest === expected, '暂存校验失败，原件已保留', 500)
-      current(item, id)
-      // A personal entry may contain evidence embedded anywhere in its prose.
-      if (live.view.history) {
-        const file = resolve(project, live.view.history.split('/'), true)
-        if (!stat(file)) atomic(file, live.target.text)
-        const saved = fs.readFileSync(file, {
-          flag: fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW,
-        })
-        conflict(saved.equals(Buffer.from(live.target.text)), '历史记录校验失败，已保留个人版')
-      }
-      record('publish')
-      if (live.target) {
-        fs.renameSync(destination, backup)
-        conflict(snapshot(backup).version === live.target.version)
-      }
-      moveFree(staged, destination)
-      installed = true
-      check(snapshot(destination).digest === expected, '写入校验失败', 500)
-      if (item.to === 'library') {
-        const path = assetPath(item.name)
-        if (live.target) db.packageUpdated(path, stat(join(backup, 'SKILL.md')))
-        else db.resetIfReused(path)
-        result.path = path
-        result.revision = db.revisionFor(path, hash(live.text))
-      }
-      verified = true
-      record('verified')
-      if (live.target) removeKnown(backup, live.target.entries)
-      fs.unlinkSync(log)
-      fs.rmdirSync(work)
-      return result
-    } catch (error) {
-      if (verified) return { ...result, warning: recovery }
-      try {
-        if (installed) {
-          conflict(snapshot(destination).digest === expected)
-          fs.renameSync(destination, staged)
-        }
-        if (stat(backup)) {
-          conflict(live.target && snapshot(backup).version === live.target.version)
-          moveFree(backup, destination)
-        }
-        if (stat(staged)) {
-          const actual = snapshot(staged)
-          // Do not discard a partial or externally changed copy without inspection.
-          conflict(actual.digest === expected)
-          removeKnown(staged, actual.entries)
-        }
-        if (stat(log)) fs.unlinkSync(log)
-        fs.rmdirSync(work)
-      } catch {
-        check(false, message(error) + '。' + recovery, error.status === 409 ? 409 : 500)
-      }
-      throw error
-    }
-  }
-
   function commit(input) {
     const items = tokens.take(input).items
     const created = new Map()
@@ -356,10 +259,14 @@ function transfers(project, db, registry, observed, collection, extract = false)
           item.location = location(dir)
           created.set(dir, item.location)
         }
-        return locked(dir, () => publish(item, current(item), dir))
+        const origin = extract ? '插件提取' : collection ? '开源收藏' : '工具收录'
+        return locked(dir, () =>
+          publishPackage(project, db, item, current(item), dir, current, origin),
+        )
       }),
     )
     response.results.forEach((result, i) => {
+      tracking.afterWrite(items[i], result)
       if (items[i].multi) result.targets = items[i].targets
     })
     return response

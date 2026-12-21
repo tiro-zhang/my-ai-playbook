@@ -126,11 +126,13 @@ export function classification(root, db) {
           next.identity === item.identity && next.digest === item.digest,
           '原文件已替换，请重新核对',
         )
-        const saved = db.saveClassification(next)
+        let saved
         try {
+          saved = db.saveClassification(next)
           conflict(readEntry(root, db, item.path).revision === saved.revision)
           return { ...saved, status: 'updated' }
-        } catch {
+        } catch (error) {
+          if (!saved && !error.uncertain) throw error
           return {
             path: item.path,
             status: 'uncertain',

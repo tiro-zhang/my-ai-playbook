@@ -19,3 +19,8 @@ export function setFields(text: string, fields: Partial<Fields>): string
 export function setState(text: string, state: string): string
 export function visibleBody(text: string): string
 export function slug(label: string): string
+
+export function localReferences(
+  path: string,
+  text: string,
+): { target: string; image: boolean; line: number }[]

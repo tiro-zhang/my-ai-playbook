@@ -48,6 +48,8 @@ import { SceneManager, SceneProvider } from './Scenes'
 import { TaskProvider, type TaskView } from './TaskLibrary'
 import { Combinations } from './Combinations'
 import './tasks.css'
+import { CarePanels } from './CarePanels'
+import './care.css'
 const pages: Record<string, string> = {
   home: '工作台',
   history: '最近浏览',
@@ -432,12 +434,7 @@ function App() {
     />
   )
   const workspace = (
-    <SceneProvider
-      key={data?.libraryId}
-      libraryId={data?.libraryId || ''}
-      notes={notes}
-      manage={() => setModal({ mode: 'scenes' })}
-    >
+    <>
       <a
         href="#content"
         className="skip"
@@ -467,6 +464,11 @@ function App() {
           <button className="link" onClick={load}>
             重试
           </button>
+        </div>
+      )}
+      {!!data?.unavailable?.length && (
+        <div className="warning" role="alert">
+          部分目录或文件未能读取，请在健康检查中核对。
         </div>
       )}
       <main id="content" tabIndex={-1}>
@@ -862,7 +864,7 @@ function App() {
         </div>
       )}
       {message && modal && <Notice text={message} />}
-    </SceneProvider>
+    </>
   )
   return (
     <TaskProvider
@@ -877,7 +879,16 @@ function App() {
       }
       open={(view) => data && setModal({ mode: 'tasks', view, libraryId: data.libraryId })}
     >
-      {workspace}
+      <SceneProvider
+        key={data?.libraryId}
+        libraryId={data?.libraryId || ''}
+        notes={notes}
+        manage={() => setModal({ mode: 'scenes' })}
+      >
+        <CarePanels data={data} copy={copy} notify={notify} offline={error}>
+          {workspace}
+        </CarePanels>
+      </SceneProvider>
     </TaskProvider>
   )
 }

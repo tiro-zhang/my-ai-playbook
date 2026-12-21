@@ -15,11 +15,14 @@ import {
   FolderInput,
   ArrowUpRight,
   MoreHorizontal,
+  History,
+  RefreshCw,
   Trash2,
 } from 'lucide-react'
 import { usePackage, PackageBar, PackagePanel, type PackageNavigation } from './PersonalSkill'
 import { LocatedSource, markPosition } from './DocumentPosition'
 import { bytes } from './FileReview'
+import { useCare } from './Care'
 import { ActionMenu } from './ActionMenu'
 import { copyLabel, types, kind, kinds, labels, type Note, type Kind } from './model'
 import { type Actions } from './Dashboard'
@@ -200,6 +203,7 @@ export function Reader({
   copy,
   outside,
 }: Props) {
+  const care = useCare()
   const pack = usePackage(n, { place, openFile, notify, refresh, prepared }, followNote)
   const follow = pack.link
   const attachment = pack.file
@@ -393,6 +397,18 @@ export function Reader({
                     <button onClick={() => setChoosing(!choosing)}>
                       <FolderInput />
                       整理为…
+                    </button>
+                  )}
+                  {k !== 'inbox' && (
+                    <button onClick={() => care({ type: 'history', path: n.path })}>
+                      <History />
+                      版本历史
+                    </button>
+                  )}
+                  {k === 'skills' && (
+                    <button onClick={() => care({ type: 'status', path: n.path })}>
+                      <RefreshCw />
+                      同步状态
                     </button>
                   )}
                   <button onClick={codex}>

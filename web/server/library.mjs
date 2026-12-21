@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import { hash, stat, resolve, atomic, check, fileIdentity } from './files.mjs'
 import { reuse } from './reuse.mjs'
+import { assetHistory } from './asset-history.mjs'
+import { diskOwner, onDisk, withEntry } from './version-content.mjs'
 import { draftStore } from './drafts.mjs'
 import { inspect, publishLinks } from '../shared/markdown.mjs'
 import { dirname, join } from 'node:path'
@@ -65,6 +67,7 @@ export function library(root) {
   }
   const generations = () => readLocal('generations.json', {})
   const generation = (path) => generations()[path] ?? 0
+  const history = assetHistory(root, generation, notePath)
   function revisionFor(path, digest, versions = generations()) {
     const value = versions[path]
     const entry = value ? hash(value + ':' + digest) : digest
@@ -106,15 +109,23 @@ export function library(root) {
     if (!path.startsWith('inbox/') && (generation(path) || stat(join(root, '.playbook', 'trash'))))
       membership(path)
   }
-  function list() {
+  function list(unavailable) {
     const dates = readLocal('created.json', {})
     const versions = generations()
     const notes = [],
       folders = {},
       models = {}
     function scan(area, dir) {
-      if (!stat(join(root, dir))?.isDirectory()) return
-      for (const item of fs.readdirSync(join(root, dir), { withFileTypes: true })) {
+      let entries
+      try {
+        if (!stat(join(root, dir))?.isDirectory()) return
+        entries = fs.readdirSync(join(root, dir), { withFileTypes: true })
+      } catch (error) {
+        if (!unavailable) throw error
+        unavailable(dir)
+        return
+      }
+      for (const item of entries) {
         if (item.name.startsWith('.') || item.isSymbolicLink()) continue
         const path = dir + '/' + item.name
         if (item.isDirectory()) {
@@ -127,9 +138,16 @@ export function library(root) {
             continue
           }
           const file = join(root, path)
-          const info = stat(file)
-          if (!info?.isFile() || info.nlink !== 1) continue
-          const content = fs.readFileSync(file, 'utf8')
+          let info, content
+          try {
+            info = stat(file)
+            if (!info?.isFile() || info.nlink !== 1) continue
+            content = fs.readFileSync(file, 'utf8')
+          } catch (error) {
+            if (!unavailable) throw error
+            unavailable(path)
+            continue
+          }
           const metadata = inspect(path, content)
           const revision = revisionFor(path, hash(content), versions)
           if (area === 'skills') {
@@ -176,7 +194,51 @@ export function library(root) {
       favorites: readLocal('favorites.json', []).filter((p) => present.has(p)),
     }
   }
-  function save({ path, content, revision, draft }, identity) {
+  function rememberCreated(path, previous) {
+    const dates = readLocal('created.json', {})
+    if (previous && !dates[path]) {
+      dates[path] = previous.birthtimeMs || previous.mtimeMs
+      writeLocal('created.json', dates)
+    } else if (!previous && dates[path]) {
+      delete dates[path]
+      writeLocal('created.json', dates)
+    }
+  }
+  // The caller already holds the project write lock. Keep the file and its history in sync.
+  function writeEntry(path, file, previous, before, after, output, reason, options) {
+    const tx = history.prepare(path, before, after, reason, options)
+    if (!tx) return
+    const digest = before?.entries.find((e) => e.path === before.entry)?.hash
+    try {
+      rememberCreated(path, previous)
+      atomic(file, output, digest, fileIdentity(previous), {
+        exec: after.entries.find((e) => e.path === after.entry).exec,
+        prepared: (temp) =>
+          tx.stage(diskOwner(path.startsWith('skills/') ? stat(dirname(file)) : temp)),
+      })
+    } catch (e) {
+      tx.rollback()
+      throw e
+    }
+    tx.finish()
+  }
+  function restoreFile(path, before, after, options) {
+    const file = resolve(root, notePath(path))
+    const previous = stat(file)
+    conflict(!before.skill && onDisk(root, path).version === before.version)
+    writeEntry(
+      path,
+      file,
+      previous,
+      before,
+      after,
+      after.read(after.entries[0]),
+      '恢复版本',
+      options,
+    )
+  }
+
+  function save({ path, content, revision, draft, verification }, identity, reason) {
     const parts = notePath(path)
     check(typeof content === 'string' && content.trim(), '内容不能为空')
     if (isMaterial(parts[0]) && !revision) availableMaterial(root, path)
@@ -195,6 +257,16 @@ export function library(root) {
     }
     const file = resolve(root, parts, !revision, 409)
     const previous = stat(file)
+    const formal = parts[0] !== 'inbox'
+    if (verification !== undefined) {
+      check(
+        formal &&
+          verification?.libraryId === hash(root) &&
+          (!revision || (typeof verification.stamp === 'string' && verification.stamp)) &&
+          inspect(path, content).state === '已验证',
+        '请核对本次验证内容',
+      )
+    }
     if (identity) conflict(fileIdentity(previous) === identity, '原文件已替换，请重新核对')
     const digest = previous && hash(fs.readFileSync(file))
     check(
@@ -202,15 +274,6 @@ export function library(root) {
       revision ? '文件已被修改或移走，请保留草稿' : '已存在同名文件，请换个标题',
       409,
     )
-    // Atomic replacement can reset birthtime. Remember it locally before the first edit.
-    const dates = readLocal('created.json', {})
-    if (revision && previous && !dates[path]) {
-      dates[path] = previous.birthtimeMs || previous.mtimeMs
-      writeLocal('created.json', dates)
-    } else if (!revision && !previous && dates[path]) {
-      delete dates[path]
-      writeLocal('created.json', dates)
-    }
     const published = []
     try {
       const output = identity
@@ -222,7 +285,24 @@ export function library(root) {
             return saved
           })
       if (!previous) resetIfReused(path)
-      atomic(file, output, digest, identity)
+      if (!formal) {
+        rememberCreated(path, previous)
+        atomic(file, output, digest, identity)
+      } else {
+        const before = onDisk(root, path, true)
+        conflict(
+          !!before === !!previous &&
+            (!before || before.entries.find((e) => e.path === before.entry)?.hash === digest),
+        )
+        const after = withEntry(before, path, output)
+        const origin =
+          reason ||
+          (identity ? '批量分类' : source ? '整理入库' : previous ? '正式保存' : '首次保存')
+        writeEntry(path, file, previous, before, after, output, origin, {
+          verified: !!verification,
+          stamp: verification?.stamp,
+        })
+      }
       const result = { path, revision: revisionFor(path, hash(output)) }
       if (draft) {
         try {
@@ -273,7 +353,7 @@ export function library(root) {
       locked(root, () => {
         check(isMaterial(notePath(path)[0]), '只能收录规则或上下文')
         verifySource()
-        save({ path, content })
+        save({ path, content }, undefined, '文字导入')
         try {
           const file = resolve(root, notePath(path))
           if (snapshot(file, path).entries[0].hash === hash(content))
@@ -284,6 +364,8 @@ export function library(root) {
     favorite: (input) => locked(root, () => favorite(input)),
     asset,
     drafts,
+    history,
+    restoreFile,
     generation,
     membership,
     resetIfReused,

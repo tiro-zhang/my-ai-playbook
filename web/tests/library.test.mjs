@@ -55,6 +55,7 @@ test('路径、私有文件、链接和偏好文件均受限制', (t) => {
   db.save({ path, content })
   fs.symlinkSync(join(root, 'templates'), join(root, 'inbox'))
   fs.symlinkSync(join(root, path), join(root, 'prompts', 'link.md'))
+  fs.renameSync(join(root, '.playbook'), join(root, '.prior'))
   fs.symlinkSync(join(root, 'templates'), join(root, '.playbook'))
   for (const bad of [
     'templates/prompt.md',
@@ -70,6 +71,7 @@ test('路径、私有文件、链接和偏好文件均受限制', (t) => {
     assert.throws(() => db.save({ path: bad, content }))
   assert.throws(() => db.favorite({ path, active: true }))
   fs.unlinkSync(join(root, '.playbook'))
+  fs.renameSync(join(root, '.prior'), join(root, '.playbook'))
   assert.equal(db.list().notes.length, 1)
   assert.throws(() => db.asset('../private/test.png'))
 })

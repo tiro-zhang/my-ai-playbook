@@ -56,6 +56,10 @@ function replaceEntry(entries, text) {
   )
 }
 
+export function comparable(tree) {
+  return contentVersion(replaceEntry(tree.entries, tree.plain))
+}
+
 export function changes(before, after) {
   const current = new Map(before.map((e) => [e.path, e]))
   const result = []
@@ -94,10 +98,7 @@ export function compare(roots, db, choice, listings) {
     : importing && source.plain === target?.plain
       ? target.text
       : transferText(source.text, target?.text, !importing)
-  const same =
-    target &&
-    contentVersion(replaceEntry(source.entries, source.plain)) ===
-      contentVersion(replaceEntry(target.entries, target.plain))
+  const same = target && comparable(source) === comparable(target)
   if (
     choice.origin &&
     importing &&

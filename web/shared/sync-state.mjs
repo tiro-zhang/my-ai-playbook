@@ -1,0 +1,25 @@
+export const syncLabels = {
+  unchecked: '未检查',
+  same: '内容一致',
+  local: '库内已更新',
+  remote: '工具端有修改',
+  conflict: '双方冲突',
+  unknown: '有差异，方向未知',
+  missing: '工具端未找到',
+  uncollected: '库内未收录',
+  offline: '目录不存在',
+  error: '检查失败',
+  blocked: '受阻',
+  pending: '待恢复',
+  stale: '需重新检查',
+  empty: '无适用对象',
+}
+export const writeLabels = {
+  created: '已新增',
+  updated: '已更新',
+  skipped: '已跳过',
+  failed: '写入失败',
+  blocked: '写入受阻',
+  conflict: '未写入，需重新预览',
+  other: '已分发第三方版本',
+}

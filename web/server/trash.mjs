@@ -266,6 +266,7 @@ export function assetTrash(project, db) {
     }
     conflict(snapshot(file, single).version === record.version, '恢复中断，请核对原位置')
     db.membership(record.path, record, true)
+    db.history.resume(record.path)
     removeRecord(dir, current)
     return { status: 'restored' }
   }

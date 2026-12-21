@@ -28,7 +28,7 @@ export function resolve(root, parts, create = false, missingStatus = 400) {
 export const fileIdentity = (s) =>
   s && [s.dev, s.ino, s.mode, s.nlink, s.size, s.mtimeMs, s.ctimeMs].join(':')
 
-export function atomic(file, text, revision, identity) {
+export function atomic(file, text, revision, identity, { prepared, exec } = {}) {
   const current = stat(file)
   check(
     revision ? !!current : !current,
@@ -38,6 +38,11 @@ export function atomic(file, text, revision, identity) {
   const temp = join(dirname(file), '.' + randomUUID() + '.tmp')
   try {
     fs.writeFileSync(temp, text, { flag: 'wx', mode: current?.mode ?? 0o600 })
+    if (exec !== undefined) {
+      const mode = stat(temp).mode
+      if ((mode & 0o111) !== exec) fs.chmodSync(temp, (mode & 0o666) | exec)
+    }
+    if (prepared) prepared(stat(temp))
     if (revision) {
       if (identity) check(fileIdentity(stat(file)) === identity, '原文件已替换，请重新核对', 409)
       check(

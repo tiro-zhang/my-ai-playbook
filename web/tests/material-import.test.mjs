@@ -233,7 +233,10 @@ test('导入材料的声明、原文链接、变量、反引号与命令作为�
   }
   assert.equal(fs.readFileSync(files[0], 'utf8'), 'PRIVATE_RAW\n' + text)
   assert.equal(fs.readFileSync(files[2], 'utf8'), '未选择')
-  assert.ok(!fs.existsSync(join(root, '.playbook')))
+  assert.deepEqual(fs.readdirSync(join(root, '.playbook')), ['asset-history'])
+  const blobs = join(root, '.playbook/asset-history/files')
+  const captured = fs.readdirSync(blobs).map((key) => fs.readFileSync(join(blobs, key), 'utf8'))
+  assert.deepEqual(captured.sort(), plan.items.map((row) => row.content).sort())
   assert.ok(!fs.existsSync(join(base, 'executed')))
   assert.deepEqual(fs.readdirSync(home), ['.codex'])
 })

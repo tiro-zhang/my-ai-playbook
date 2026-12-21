@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN" data-generated-by="my-render-design-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>资产版本与健康检查</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&amp;icon_names=account_tree,code,database,folder,route&amp;display=block">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/styles/github.min.css" media="(prefers-color-scheme: light)">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+  <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/highlight.min.js"></script>
+  <!-- 下方样式和首屏 SVG 是示例，可按方案主题调整配色、字体与构图。 -->
+  <style>
+    :root {
+      color-scheme: light dark;
+      --project-accent: #367c6b;
+      --system-accent: #315db6;
+      --accent: var(--project-accent, var(--system-accent));
+      --page: #f7f8fa;
+      --panel: #fff;
+      --soft: #eff1f5;
+      --ink: #172132;
+      --muted: #515d6d;
+      --line: #d9dee7;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--page);
+      color: var(--ink);
+    }
+    @supports (color: AccentColor) {
+      :root { --system-accent: AccentColor; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #12161e;
+        --panel: #1a202b;
+        --soft: #222a38;
+        --ink: #edf0f5;
+        --muted: #b1bdd0;
+        --line: #384353;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      max-width: 76rem;
+      margin: 0 auto;
+      padding: 0 clamp(1rem, 4vw, 3.5rem);
+      line-height: 1.7;
+      accent-color: var(--accent);
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: .25em; }
+    p, ul { margin: .6rem 0 0; }
+    h1, h2, h3 { margin: 0; line-height: 1.25; }
+    h1 { font-size: clamp(2.35rem, 4.4vw, 3.75rem); letter-spacing: -.045em; text-wrap: balance; }
+    h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
+    h3 { font-size: 1.12rem; }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: clamp(1.25rem, 4vw, 3rem);
+      align-items: center;
+      padding-block: clamp(2.5rem, 8vw, 6rem) clamp(1.75rem, 5vw, 3.5rem);
+      border-top: 4px solid var(--accent);
+    }
+    .eyebrow { margin: 0 0 .8rem; color: var(--muted); font-size: .85rem; font-weight: 650; }
+    .lead { max-width: 32em; margin-top: 1rem; color: var(--muted); font-size: 1.1rem; }
+    .hero-graphic, .diagram, .table-scroll {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--panel);
+    }
+    .hero-graphic { margin: 0; padding: clamp(.6rem, 1.6vw, 1.15rem); }
+    .hero-graphic svg { display: block; width: 100%; height: auto; color: var(--ink); }
+    .hero-graphic .track { fill: none; stroke: var(--line); }
+    .hero-graphic .route { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+    .hero-graphic .arrow { fill: var(--accent); }
+    .hero-graphic .node { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+    .hero-graphic .node-primary { fill: var(--soft); stroke: var(--accent); stroke-width: 2; }
+    .hero-graphic .node-kind { fill: var(--muted); font-size: 15px; }
+    .hero-graphic .node-label { fill: currentColor; font-size: 21px; font-weight: 650; }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem 1.25rem;
+      padding-block: .8rem;
+      border-block: 1px solid var(--line);
+      font-size: .92rem;
+    }
+    main { padding-bottom: 4rem; }
+    section { padding-block: clamp(1.55rem, 4vw, 2.75rem); border-bottom: 1px solid var(--line); }
+    section > p, section > ul { max-width: 58em; }
+    section > h3 { margin-top: 1.4rem; }
+    figure { margin: 1rem 0 0; }
+    .diagram, .table-scroll { padding: clamp(.75rem, 2vw, 1.25rem); }
+    .diagram-output, .table-scroll, pre { overflow-x: auto; }
+    .diagram-output > svg {
+      display: block;
+      width: clamp(calc(var(--diagram-width) * .85), 100%, var(--diagram-width));
+      max-width: none !important;
+      height: auto;
+      margin-inline: auto;
+    }
+    figcaption, summary { color: var(--muted); font-size: .9rem; }
+    .diagram-output:not([hidden]) + figcaption { margin-top: .8rem; }
+    summary { cursor: pointer; margin-top: .45rem; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: .5rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    pre, code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+    pre {
+      margin: .7rem 0 0;
+      padding: .9rem 1rem;
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      background: var(--soft);
+      font-size: .88rem;
+      line-height: 1.6;
+      tab-size: 2;
+    }
+    pre > code.hljs { padding: 0; background: transparent; }
+    :not(pre) > code { overflow-wrap: anywhere; }
+    .material-symbols-outlined { display: none; }
+    .symbols-ready .material-symbols-outlined {
+      display: inline-block;
+      margin-inline-end: .4rem;
+      vertical-align: -.12em;
+      color: var(--muted);
+      font: normal 1.25rem/1 "Material Symbols Outlined";
+      font-feature-settings: "liga";
+      white-space: nowrap;
+    }
+    @media (max-width: 46rem) {
+      .hero { grid-template-columns: 1fr; }
+    }
+    @media (prefers-color-scheme: dark){:root{--project-accent:#8cd5c4}}
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">技术方案 · 开发者审阅</p>
+      <h1>资产版本与健康检查</h1>
+      <p class="lead">保存可找回的版本，核对各工具的副本，再定位受影响的任务。</p>
+    </div>
+    <figure class="hero-graphic">
+      <svg viewBox="0 0 530 230" role="img" aria-labelledby="hero-title hero-desc">
+        <title id="hero-title">修改前后如何核对</title>
+        <desc id="hero-desc">先保留原件，再核对副本，最后复查引用。</desc>
+        <defs>
+          <marker id="hero-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path class="arrow" d="M0 0 L8 4 L0 8 Z"></path>
+          </marker>
+        </defs>
+        <path class="track" d="M18 43H512 M18 187H512 M265 16V214" stroke-dasharray="4 5"></path>
+        <path class="route" d="M145 116H186" marker-end="url(#hero-arrow)"></path>
+        <path class="route" d="M342 116H382" marker-end="url(#hero-arrow)"></path>
+        <rect class="node" x="14" y="81" width="130" height="70" rx="10"></rect>
+        <rect class="node-primary" x="187" y="69" width="155" height="94" rx="12"></rect>
+        <rect class="node" x="384" y="81" width="132" height="70" rx="10"></rect>
+        <g text-anchor="middle">
+          <text class="node-kind" x="79" y="105">原件</text>
+          <text class="node-label" x="79" y="131">完整留版</text>
+          <text class="node-kind" x="265" y="105">工具</text>
+          <text class="node-label" x="265" y="131">副本核对</text>
+          <text class="node-kind" x="450" y="105">使用影响</text>
+          <text class="node-label" x="450" y="131">定位与复检</text>
+        </g>
+      </svg>
+      <figcaption>所有写入从用户确认的对象出发，检查不会自动处理差异。</figcaption>
+    </figure>
+  </header>
+  <nav aria-label="页内目录">
+    <a href="#overview">总览</a> <a href="#write">原件保护</a> <a href="#status">工具差异</a> <a href="#modules">模块</a> <a href="#logic">关键判断</a>
+  </nav>
+  <main>
+    <section id="overview"><h2><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>三条路径，各自负责什么</h2><figure class="diagram" data-diagram><div class="diagram-output" tabindex="0" hidden></div><figcaption>工作台写入保留历史。健康检查只读取本机资料，工具目录需要用户指定。</figcaption><details><summary>查看图源</summary><pre data-mermaid>flowchart LR
+  accTitle: 资产历史与检查边界
+  A[资产详情] --&gt; H[本机版本历史]
+  A --&gt; L[正式原件]
+  B[主动检查工具] --&gt; T[授权工具目录]
+  B --&gt; L
+  B --&gt; S[上次观察和一致依据]
+  C[健康检查] --&gt; L
+  C --&gt; S
+  C --&gt; R[手动关联和组合]
+  H -. 恢复前核对 .-&gt; R</pre></details></figure></section>
+<section id="write"><h2><span class="material-symbols-outlined" aria-hidden="true">route</span>原件如何保全</h2><figure class="diagram" data-diagram><div class="diagram-output" tabindex="0" hidden></div><figcaption>先保存当前内容，再发布并回读。出现不确定结果时保留恢复材料。</figcaption><details><summary>查看图源</summary><pre data-mermaid>sequenceDiagram
+  accTitle: 覆盖前保全及失败处理
+  participant U as 工作台
+  participant L as 正式原件
+  participant H as 版本记录
+  U-&gt;&gt;L: 校验身份和原始清单
+  U-&gt;&gt;H: 保存前版和待完成操作
+  alt 原件可保全
+    U-&gt;&gt;L: 重新核对并发布
+    L--&gt;&gt;U: 回读完整结果
+    alt 完整匹配
+      U-&gt;&gt;H: 确认新版本
+      U-&gt;&gt;U: 清理本次备份
+    else 无法确认
+      U--&gt;&gt;U: 保留现场，阻断该项
+    end
+  else 保全失败
+    U--&gt;&gt;U: 终止覆盖
+  end</pre></details></figure><p>版本索引绑定资料库、相对路径、代次和原件身份。Markdown 保存文件字节，Skill 还要保留空目录、隐藏普通文件与可执行位。相同文件内容只保留一份。</p></section>
+<section id="status"><h2><span class="material-symbols-outlined" aria-hidden="true">database</span>如何判断差异方向</h2><figure class="diagram" data-diagram><div class="diagram-output" tabindex="0" hidden></div><figcaption>只有可完整读取且两端相同，才更新最后一致依据。</figcaption><details><summary>查看图源</summary><pre data-mermaid>flowchart TD
+  accTitle: 同步差异判断
+  A{两端完整可读} --&gt;|否| B[报告缺口]
+  A --&gt;|是| C{两端相同}
+  C --&gt;|是| D[内容一致，更新依据]
+  C --&gt;|否| E{有一致依据}
+  E --&gt;|否| F[有差异，方向未知]
+  E --&gt;|是| G{哪端仍与依据相同}
+  G --&gt;|工具| I[库内已更新]
+  G --&gt;|库内| J[工具端有修改]
+  G --&gt;|均不同| K[双方冲突]</pre></details></figure><p>库内管理注释不影响可分发内容。共享副本只核对一次，按工具分别判断授权。检查记录不包含正文或写入凭据。</p></section>
+<section id="modules"><h2><span class="material-symbols-outlined" aria-hidden="true">folder</span>模块边界与改动</h2><figure class="diagram" data-diagram><div class="diagram-output" tabindex="0" hidden></div><figcaption>恢复和健康检查共用直接影响查询，旧的关联和组合只读。</figcaption><details><summary>查看图源</summary><pre data-mermaid>classDiagram
+  accTitle: 功能模块依赖
+  class History {
+    list(path)
+    compare(left, right)
+    preview(path, version)
+    commit(token)
+  }
+  class Status {
+    list()
+    refresh(sources)
+  }
+  class Health {
+    check(group)
+  }
+  class References {
+    impact(path)
+  }
+  History --&gt; References
+  Health --&gt; References
+  Health --&gt; Status</pre></details></figure><pre tabindex="0"><code class="language-diff">web/
+  server/
++   版本索引、快照、恢复和确认
++   工具观察、直接影响和检查
+!   library.mjs
+!   skill-sync.mjs
+!   main.mjs
+  src/
++   版本历史、同步状态、健康检查
+!   Discovery.tsx
+!   Reader.tsx
+!   Editor.tsx</code></pre></section>
+<section id="logic"><h2><span class="material-symbols-outlined" aria-hidden="true">code</span>关键判断</h2><h3>正式写入 · 伪代码</h3><pre tabindex="0"><code class="language-plaintext">写入(资产, 计划, 来源)
+  在项目锁内重新校验修订和物理身份，整包操作继续使用目标锁
+  前版 = 按原件逐文件取清单和身份
+  目标 = 按最终输出生成清单，包含实际发布的入口与分类
+  若前版内容与目标相同，跳过文件重写和留版
+  保全前版字节并复核摘要，复用连续相同版本
+  记录待完成操作，绑定前版与目标
+  复核现场后发布，回读目标清单并核对
+  更新创建时间及整包修订，追加版本并清除待完成标记
+  仅清理能证明属于本次操作的暂存
+  失败时若能证明原状则撤销待完成标记，否则保留恢复材料和该项阻断</code></pre><h3>工具比较 · 伪代码</h3><pre tabindex="0"><code class="language-plaintext">判断(库内摘要 L, 工具摘要 T, 上次一致 B)
+  任一端不完整 → 仅报告缺口，禁止推断方向
+  L 等于 T → 一致，以 L 更新 B
+  B 不可用 → 差异方向未知
+  T 等于 B → 库内已更新
+  L 等于 B → 工具端有修改
+  其余 → 双方冲突</code></pre><p>原始历史用于找回内容，一致依据解释副本差异，人工验证决定是否需要复查。三种判断分开保存。重新启用旧库时只使用可以核对的事实。</p></section>
+  </main>
+  <script type="module">
+    window.hljs?.highlightAll();
+    document.fonts.load('20px "Material Symbols Outlined"').then(fonts => {
+      if (fonts.length) document.documentElement.classList.add('symbols-ready');
+    }).catch(() => {});
+
+    const diagrams = [...document.querySelectorAll('[data-diagram]')];
+    if (diagrams.length) {
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.esm.min.mjs');
+        const colorScheme = matchMedia('(prefers-color-scheme: dark)');
+        let pending = Promise.resolve();
+        let renderedTheme;
+
+        async function renderDiagrams() {
+          const theme = colorScheme.matches ? 'dark' : 'neutral';
+          if (theme === renderedTheme) return;
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'strict',
+            suppressErrorRendering: true,
+            htmlLabels: false,
+            theme,
+            fontFamily: getComputedStyle(document.body).fontFamily
+          });
+          for (const [index, figure] of diagrams.entries()) {
+            const output = figure.querySelector('.diagram-output');
+            const source = figure.querySelector('[data-mermaid]');
+            try {
+              const { svg } = await mermaid.render(`review-${theme}-${index + 1}`, source.textContent.trim());
+              output.innerHTML = svg;
+              const drawing = output.querySelector('svg');
+              drawing.style.setProperty('--diagram-width', `${drawing.viewBox.baseVal.width}px`);
+              output.hidden = false;
+              source.closest('details').hidden = true;
+            } catch (error) {
+              output.hidden = true;
+              source.closest('details').hidden = false;
+              console.warn('图表未能绘制', error);
+            }
+          }
+          renderedTheme = theme;
+        }
+
+        function scheduleRender() {
+          pending = pending.then(renderDiagrams);
+        }
+
+        colorScheme.addEventListener('change', scheduleRender);
+        scheduleRender();
+      } catch (error) {
+        console.warn('图表组件未能加载', error);
+      }
+    }
+  </script>
+</body>
+</html>

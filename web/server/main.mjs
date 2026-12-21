@@ -12,6 +12,8 @@ import { assetTrash } from './trash.mjs'
 import { materialImport } from './material-import.mjs'
 import { classification } from './classification.mjs'
 import { taskLibrary } from './task-library.mjs'
+import { historyActions } from './history-actions.mjs'
+import { healthActions } from './health.mjs'
 import { snapshotSearch } from './snapshot-search.mjs'
 import { skillDocumentSearch } from './skill-document-search.mjs'
 import { byteLimit } from '../shared/materials.mjs'
@@ -25,10 +27,14 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
   const data = library(root)
   const collection = skillCollection(root, gitRunner)
   const plugins = pluginLibrary(root, { home, gitRunner, pluginRunner })
-  const { use, extract, ...sync } = skillSync(root, data, home, collection, plugins)
+  const { use, extract, impact, ...sync } = skillSync(root, data, home, collection, plugins)
   const actions = new Map(Object.entries(sync).map(([key, run]) => ['/api/skill-sync/' + key, run]))
   const taskLists = new Map()
-  for (const [key, run] of Object.entries(taskLibrary(root, data, plugins))) {
+  const tasks = taskLibrary(root, data, plugins)
+  const history = historyActions(root, data, tasks, impact)
+  actions.set('/api/health/check', healthActions(root, data, tasks, sync.status).check)
+  for (const [key, run] of Object.entries(history)) actions.set('/api/history/' + key, run)
+  for (const [key, run] of Object.entries(tasks)) {
     const routes = key.endsWith('/list') ? taskLists : actions
     routes.set('/api/' + key, run)
   }
@@ -82,7 +88,12 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
           res.setHeader('Content-Type', 'image/' + draft[3].split('.').pop())
           return res.end(bin)
         }
-        if (route === '/api/library') return res.end(JSON.stringify(data.list()))
+        if (route === '/api/library') {
+          const unavailable = []
+          const result = data.list((path) => unavailable.push(path))
+          if (unavailable.length) result.unavailable = unavailable
+          return res.end(JSON.stringify(result))
+        }
         if (taskLists.has(route))
           return res.end(JSON.stringify(taskLists.get(route)(Object.fromEntries(url.searchParams))))
         if (route === '/api/image') {
