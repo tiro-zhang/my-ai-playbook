@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { api, labels, statuses, types, title, type Data, type Note, type Kind } from './model'
 import {
   inspect,
@@ -161,6 +161,15 @@ export function Editor(props: Props) {
   const input = useRef<HTMLTextAreaElement>(null)
   const snippetInput = useRef<HTMLTextAreaElement>(null)
   const locked = useRef(false)
+  const inserted = useRef<'snippet' | 'body' | null>(null)
+  // Place the caret during this render. A later frame could steal the user's next field.
+  useLayoutEffect(() => {
+    if (!inserted.current) return
+    const field = (inserted.current === 'snippet' ? snippetInput : input).current
+    inserted.current = null
+    field?.focus()
+    field?.setSelectionRange(field.value.length, field.value.length)
+  })
   function changeFolder(folder: string, form = f.form) {
     const next = targetPath({ ...f, folder })
     const text =
@@ -526,11 +535,7 @@ export function Editor(props: Props) {
                         }
                         setPane('预览')
                         setEditing(true)
-                        requestAnimationFrame(() => {
-                          const field = (reusable ? snippetInput : input).current
-                          field?.focus()
-                          field?.setSelectionRange(field.value.length, field.value.length)
-                        })
+                        inserted.current = reusable ? 'snippet' : 'body'
                       }}
                     >
                       {k === 'rules'
