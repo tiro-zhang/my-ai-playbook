@@ -5,7 +5,9 @@ import { Badge } from './Dashboard'
 import { Dialog } from './Reader'
 import { snippet } from './Reuse'
 import { useMaterialTask } from './useMaterialTask'
-import { groupOf, isMaterial } from '../shared/materials.mjs'
+import { groupOf, isComposable } from '../shared/materials.mjs'
+import { CombinationEditor } from './CombinationEditor'
+import { TaskError, useTasks } from './TaskLibrary'
 import { unique } from '../shared/markdown.mjs'
 import { terms } from './Lookup'
 
@@ -36,20 +38,27 @@ function Label({ note }: { note: Note }) {
 
 export function Composer({
   data,
+  sessionNotes,
   note,
   full,
   close,
   edit,
 }: {
   data: Data
+  sessionNotes?: Note[]
   note?: Note
   full?: boolean
   close: () => void
-  edit: (note: Note) => void
+  edit?: (note: Note) => void
 }) {
   const single = !!note
-  const [items, setItems] = useState<Pick[]>(note ? [{ note, whole: full }] : [])
-  const [step, setStep] = useState<Step>(single ? 'review' : 'choose')
+  const { combos } = useTasks()
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState('')
+  const [items, setItems] = useState<Pick[]>(
+    note ? [{ note, whole: full }] : sessionNotes?.map((note) => ({ note })) || [],
+  )
+  const [step, setStep] = useState<Step>(single || sessionNotes ? 'review' : 'choose')
   const [latest, setLatest] = useState(data.notes)
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
@@ -62,9 +71,7 @@ export function Composer({
   const { busy, error, setError, run, heading, panel } = useMaterialTask(step)
   const choices =
     step === 'choose'
-      ? latest.filter(
-          (n) => (kind(n) === 'prompts' || isMaterial(kind(n))) && (!type || kind(n) === type),
-        )
+      ? latest.filter((n) => isComposable(kind(n)) && (!type || kind(n) === type))
       : []
   const groups = unique(choices.map((n) => groupOf(n.path)))
   const words = terms(query)
@@ -90,10 +97,14 @@ export function Composer({
   const title = single ? (full ? '复制完整源码' : copyLabel(note)) : '组合使用'
   const button = single ? (whole ? '复制全文' : title) : '复制组合内容'
   const selected = new Set(items.map((x) => x.note.path))
-  const described = single ? note.path : '选择规则、上下文或提示词，按清单顺序组合，仅供本次使用。'
+  const described = single
+    ? note.path
+    : sessionNotes
+      ? '核对将复制到剪贴板的内容。'
+      : '选择规则、上下文或提示词，按清单顺序组合。未保存的选择仅供本次使用。'
 
   useEffect(() => {
-    if (single) void run(() => check(false))
+    if (single || sessionNotes) void run(() => check(false))
   }, [])
   useEffect(() => {
     if (manual) {
@@ -110,6 +121,7 @@ export function Composer({
     setError('')
   }
   function back() {
+    if (sessionNotes) return close()
     discardPreview()
     setStep('choose')
   }
@@ -142,6 +154,7 @@ export function Composer({
     let fresh: Data
     try {
       fresh = await api<Data>('library')
+      if (!heading.current?.isConnected) return
       if (fresh.libraryId !== data.libraryId) throw Error()
     } catch {
       throw Error('无法核对最新版本，已暂停复制。请重新连接资料库后重试。')
@@ -330,7 +343,7 @@ export function Composer({
                           </button>
                         )}
                         {single && active && (
-                          <button className="link" onClick={() => edit(active)}>
+                          <button className="link" onClick={() => edit?.(active)}>
                             返回编辑
                           </button>
                         )}
@@ -407,6 +420,12 @@ export function Composer({
             {error}
           </p>
         )}
+        {!single && !sessionNotes && <TaskError source="combos" />}
+        {saved && (
+          <div className="task-saved" role="status">
+            已保存组合「{saved}」
+          </div>
+        )}
         <div className="manage-footer">
           <button className="link" disabled={busy} onClick={close}>
             {copied ? '完成' : '取消'}
@@ -415,6 +434,15 @@ export function Composer({
             <span className="copy-done" role="status">
               已复制
             </span>
+          )}
+          {!single && !sessionNotes && (
+            <button
+              className="secondary"
+              disabled={busy || !items.length || !combos.list || !!combos.error}
+              onClick={() => setSaving(true)}
+            >
+              保存为组合
+            </button>
           )}
           {!single && step !== 'choose' && (
             <button className="secondary" disabled={busy} onClick={back}>
@@ -442,6 +470,16 @@ export function Composer({
           )}
         </div>
       </div>
+      {saving && (
+        <CombinationEditor
+          seed={items.map((x) => x.note)}
+          close={() => setSaving(false)}
+          done={(name) => {
+            setSaving(false)
+            setSaved(name)
+          }}
+        />
+      )}
     </Dialog>
   )
 }

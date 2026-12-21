@@ -45,6 +45,9 @@ import './materials.css'
 import './playbook.css'
 import './document-search.css'
 import { SceneManager, SceneProvider } from './Scenes'
+import { TaskProvider, type TaskView } from './TaskLibrary'
+import { Combinations } from './Combinations'
+import './tasks.css'
 const pages: Record<string, string> = {
   home: '工作台',
   history: '最近浏览',
@@ -57,6 +60,7 @@ const pages: Record<string, string> = {
 }
 type Modal =
   | Management
+  | { mode: 'tasks'; view: TaskView; libraryId: string }
   | ({ mode: 'edit' } & Edit)
   | { mode: 'request' | 'fill'; note: Note }
   | { mode: 'choose'; original?: Note }
@@ -94,6 +98,7 @@ function App() {
   }, [])
   const timer = useRef(0)
   const request = useRef(0)
+  const activeLibrary = useRef<string>(undefined)
   const notes = data?.notes || []
   const favs = data?.favorites || []
   const byPath = new Map(notes.map((n) => [n.path, n]))
@@ -139,6 +144,12 @@ function App() {
     try {
       const [d, ds] = await Promise.all([api<Data>('library'), api<DraftSummary[]>('drafts')])
       if (request.current !== id) return
+      if (activeLibrary.current && activeLibrary.current !== d.libraryId) {
+        setModal((previous) =>
+          previous && ['tasks', 'scenes', 'compose'].includes(previous.mode) ? undefined : previous,
+        )
+      }
+      activeLibrary.current = d.libraryId
       setData(d)
       setDrafts(ds)
       setError('')
@@ -229,6 +240,27 @@ function App() {
   function close() {
     setModal(undefined)
     void load()
+  }
+  function closeTasks(view: TaskView) {
+    if (view.manager) setModal({ mode: 'scenes' })
+    else close()
+    // Visiting a companion remounts the origin, so Dialog's old trigger can be detached.
+    requestAnimationFrame(() => {
+      const origin = view.manager
+        ? Array.from(document.querySelectorAll<HTMLButtonElement>('[data-task-scene]')).find(
+            (el) => el.dataset.taskScene === view.scene,
+          )
+        : view.id
+          ? Array.from(document.querySelectorAll<HTMLButtonElement>('[data-task-id]')).find(
+              (el) => el.dataset.taskId === view.id,
+            )
+          : document.querySelector<HTMLElement>('.task-scene button')
+      const fallback = document.querySelector<HTMLElement>(
+        'dialog[open] [data-first], .paper, .results-head',
+      )
+      ;(origin || fallback)?.focus({ preventScroll: true })
+      origin?.scrollIntoView({ block: 'nearest' })
+    })
   }
   async function star(n: Note) {
     const enabled = !favs.includes(n.path)
@@ -399,7 +431,7 @@ function App() {
       plugins={plugins}
     />
   )
-  return (
+  const workspace = (
     <SceneProvider
       key={data?.libraryId}
       libraryId={data?.libraryId || ''}
@@ -504,6 +536,7 @@ function App() {
                   open={nav.openSnapshot}
                   initial={nav.reading?.plugin}
                   back={nav.backToPlugins}
+                  fromTask={nav.fromTask}
                   sidebar={<SidebarToggle {...indexControls} />}
                   refresh={load}
                   revision={pluginRefresh}
@@ -560,6 +593,7 @@ function App() {
                   {...{ notes, actions, follow, copy, full }}
                   expand={expand}
                   close={closeReader}
+                  fromTask={nav.fromTask}
                   edit={() =>
                     active && setModal({ mode: 'edit', category: kind(active), note: active })
                   }
@@ -629,6 +663,19 @@ function App() {
           associate={(name) => {
             setModal(undefined)
             selection.begin(name, nav.beginAssociation())
+          }}
+        />
+      )}
+      {modal?.mode === 'tasks' && data && modal.libraryId === data.libraryId && (
+        <Combinations
+          view={modal.view}
+          data={data}
+          close={() => closeTasks(modal.view)}
+          visit={(target, session) => {
+            setModal(undefined)
+            nav.openCompanion(target, () =>
+              setModal({ ...modal, view: { ...modal.view, session } }),
+            )
           }}
         />
       )}
@@ -816,6 +863,22 @@ function App() {
       )}
       {message && modal && <Notice text={message} />}
     </SceneProvider>
+  )
+  return (
+    <TaskProvider
+      key={data?.libraryId}
+      data={data}
+      byPath={byPath}
+      refresh={load}
+      scene={
+        !scoped.unassigned && scoped.filters.scenes?.length === 1
+          ? scoped.filters.scenes[0]
+          : undefined
+      }
+      open={(view) => data && setModal({ mode: 'tasks', view, libraryId: data.libraryId })}
+    >
+      {workspace}
+    </TaskProvider>
   )
 }
 

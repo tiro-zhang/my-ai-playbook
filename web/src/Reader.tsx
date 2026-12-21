@@ -26,6 +26,7 @@ import { type Actions } from './Dashboard'
 import { visibleBody, facets, destination } from '../shared/markdown.mjs'
 import { RunSteps, Reusable, snippet } from './Reuse'
 import { Badge } from './Dashboard'
+import { Relationships } from './Relationships'
 import { when } from '../ui/common'
 import { classify } from './Lookup'
 import { isMaterial, groupOf } from '../shared/materials.mjs'
@@ -159,6 +160,7 @@ const priorities: Record<Kind, RegExp> = {
   inbox: /$^/,
 }
 type Props = PackageNavigation & {
+  fromTask?: boolean
   retrySearch?: () => void
   note?: Note
   notes: Note[]
@@ -176,6 +178,7 @@ type Props = PackageNavigation & {
   outside: boolean
 }
 export function Reader({
+  fromTask,
   note: n,
   notes,
   actions,
@@ -246,8 +249,13 @@ export function Reader({
   return (
     <section className="reading document" aria-label="阅读区">
       <div className="readbar">
-        <button title="返回列表" className="icon" onClick={close}>
+        <button
+          title={fromTask ? '返回任务清单' : '返回列表'}
+          className={fromTask ? 'task-back link' : 'icon'}
+          onClick={close}
+        >
           <ArrowLeft />
+          {fromTask && '返回任务清单'}
         </button>
         <button className="icon" title="后退" disabled={!back} onClick={back}>
           <ChevronLeft />
@@ -416,6 +424,9 @@ export function Reader({
                     />
                   )}
                 </div>
+                {k !== 'inbox' && (
+                  <Relationships key={n.path} note={n} open={actions.open} notify={notify} />
+                )}
                 {choosing && (
                   <div className="choices">
                     {kinds.map((c) => (

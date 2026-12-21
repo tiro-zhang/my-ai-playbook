@@ -55,6 +55,7 @@ test('C1/C2 只计算正式路径，去重、场景并集、未设场景与同�
     [literal],
   )
   assert.equal(sceneLabel('未设场景'), '场景 · 未设场景')
+  assert.equal(sceneLabel('全部场景'), '场景 · 全部场景')
   assert.ok(matchesScene(inbox, []))
 })
 test('C3 用户顺序优先，剩余项稳定排序，空候选不产生关联', () => {
@@ -68,6 +69,17 @@ test('C3 用户顺序优先，剩余项稳定排序，空候选不产生关联',
   assert.equal(a.scenes[0].count, 0)
   assert.deepEqual(a, catalog([...notes].reverse(), [], prefs))
   assert.equal(catalog(notes, [], { order: [], custom: [] }).scenes[0].name, '编程')
+})
+
+test('T1 只剩任务组合的场景可排序，保留原场景拼写与资产数量', () => {
+  const prefs = { custom: ['Edit'], order: ['预算', 'Edit'] }
+  const data = catalog([note('cases/a.md', ['拍摄'])], [], prefs, ['预算', '预算', 'edit', '拍摄'])
+  assert.equal(data.total, 1)
+  assert.deepEqual(data.scenes, [
+    { name: '预算', count: 0, custom: false },
+    { name: 'Edit', count: 0, custom: true },
+    { name: '拍摄', count: 1, custom: false },
+  ])
 })
 
 test('C3/C4 场景和标签候选可含分隔符和引号，普通多选保留首次拼写', () => {

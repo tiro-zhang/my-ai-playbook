@@ -23,6 +23,7 @@ import { sceneIcons } from '../ui/common'
 import { catalog, sceneKey, sceneLabel, type Preferences } from '../shared/scenes.mjs'
 import { unique } from '../shared/markdown.mjs'
 import { Dialog } from './Reader'
+import { TaskError, useTasks } from './TaskLibrary'
 import type { Scope } from './Lookup'
 import type { Note } from './model'
 
@@ -57,7 +58,17 @@ function useCatalog(libraryId: string, notes: Note[], manage: () => void) {
     window.addEventListener('storage', updated)
     return () => window.removeEventListener('storage', updated)
   }, [key])
-  const data = useMemo(() => catalog(notes, presets, prefs), [notes, prefs])
+  const { combos } = useTasks()
+  const data = useMemo(
+    () =>
+      catalog(
+        notes,
+        presets,
+        prefs,
+        combos.items.map((item) => item.scene),
+      ),
+    [notes, prefs, combos.list],
+  )
   function save(next: Preferences) {
     try {
       localStorage.setItem(key, JSON.stringify(next))
@@ -175,6 +186,7 @@ export function SceneManager({
   associate: (name: string) => void
 }) {
   const { names, scenes, prefs, save, warning } = useScenes()
+  const { forScene, open, combos } = useTasks()
   const [value, setValue] = useState(''),
     [message, setMessage] = useState('')
   const created = useRef('')
@@ -231,6 +243,7 @@ export function SceneManager({
       <p className="help" role="status">
         {message || '排序不会改写资产。'}
       </p>
+      <TaskError source="combos" />
       <ol className="scene-settings">
         {scenes.map(({ name, count, custom }, i) => (
           <li key={name}>
@@ -238,14 +251,25 @@ export function SceneManager({
               {sceneLabel(name)}
               <small>{count} 项</small>
             </span>
-            <button
-              className="link scene-link"
-              data-scene={name}
-              aria-label={'关联资产「' + name + '」'}
-              onClick={() => associate(name)}
-            >
-              关联资产
-            </button>
+            <div className="scene-ops">
+              <button
+                className="link scene-link"
+                data-scene={name}
+                aria-label={'关联资产「' + name + '」'}
+                onClick={() => associate(name)}
+              >
+                关联资产
+              </button>
+              <button
+                className="link scene-link task-entry"
+                data-task-scene={name}
+                aria-label={'任务组合「' + name + '」'}
+                onClick={() => open({ scene: name, manager: true })}
+              >
+                任务组合{' '}
+                <span>{combos.error ? '!' : combos.list ? forScene(name).length : '…'}</span>
+              </button>
+            </div>
             {([-1, 1] as const).map((delta) => {
               const label = (delta < 0 ? '上移' : '下移') + '「' + name + '」'
               const Icon = delta < 0 ? ArrowUp : ArrowDown
@@ -277,13 +301,17 @@ export function SceneManager({
                     custom: prefs.custom.filter((x) => x !== name),
                     order: prefs.order.filter((x) => sceneKey(x) !== sceneKey(name)),
                   })
-                  setMessage('已移除「' + name + '」')
+                  setMessage(
+                    forScene(name).length
+                      ? '已移除候选「' + name + '」，任务组合仍可在这里查看。'
+                      : '已移除「' + name + '」',
+                  )
                 }}
               >
                 <X />
               </button>
             ) : (
-              <span className="scene-kept">{count ? '在用' : '预设'}</span>
+              <span className="scene-kept">{count || forScene(name).length ? '在用' : '预设'}</span>
             )}
           </li>
         ))}

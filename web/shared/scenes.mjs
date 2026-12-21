@@ -2,9 +2,10 @@ import { unique } from './markdown.mjs'
 import { kinds } from './materials.mjs'
 
 export const sceneKey = (name) => name.trim().toLowerCase()
-export const sceneLabel = (name) => (name === '未设场景' ? '场景 · 未设场景' : name)
+export const sceneLabel = (name) =>
+  name === '全部场景' || name === '未设场景' ? '场景 · ' + name : name
 
-export function catalog(notes, presets, { custom, order }) {
+export function catalog(notes, presets, { custom, order }, savedScenes = []) {
   const entries = new Map(),
     seen = new Set()
   let unassigned = 0
@@ -22,6 +23,8 @@ export function catalog(notes, presets, { custom, order }) {
     if (!names.length) unassigned++
     for (const name of names) entry(name).count++
   }
+  // Keep empty scenes with saved tasks sortable without counting them as assets.
+  savedScenes.forEach(entry)
   const rank = new Map(order.map((name, i) => [sceneKey(name), i]))
   const index = (item) => rank.get(sceneKey(item.name)) ?? order.length
   const scenes = [...entries.values()].sort(

@@ -29,6 +29,7 @@ import { SearchBox } from './Header'
 import { SourceTabs, SnapshotGroup, type SnapshotState } from './SnapshotSearch'
 import { SearchStatus } from './DocumentSearch'
 import { Scenes, chooseScene, useScenes } from './Scenes'
+import { useTasks } from './TaskLibrary'
 import { sceneLabel } from '../shared/scenes.mjs'
 import { ActionMenu, type Choice } from './ActionMenu'
 import { type Dimension, type Scope, terms, keys, initial, dimensions } from './Lookup'
@@ -161,6 +162,8 @@ export function Results({
     (!showCollection || (!external.collection.hits.length && !external.collection.incomplete))
   const inbox = page === 'inbox'
   const { scenes } = useScenes()
+  const tasks = useTasks()
+  const oneScene = !scope.unassigned && filters.scenes?.length === 1 ? filters.scenes[0] : undefined
   const assets = page === 'all'
   const batch = selection.active
   const incomplete = actions.search?.pending || !!actions.search?.issues.length
@@ -309,6 +312,18 @@ export function Results({
             </small>
           )}
         </>
+      )}
+      {!reading && !inbox && oneScene && personal && (
+        <div className="task-scene">
+          <strong>{sceneLabel(oneScene)} · 场景资产</strong>
+          <button className="secondary" onClick={() => tasks.open({ scene: oneScene })}>
+            <Layers3 />
+            任务组合{' '}
+            <span>
+              {tasks.combos.error ? '!' : tasks.combos.list ? tasks.forScene(oneScene).length : '…'}
+            </span>
+          </button>
+        </div>
       )}
       {external && <SourceTabs scope={scope} update={update} />}
       {personal && (

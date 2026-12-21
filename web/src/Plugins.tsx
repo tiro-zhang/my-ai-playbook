@@ -649,6 +649,7 @@ function Extract({
 }
 
 type PageProps = {
+  fromTask?: boolean
   place: PluginPlace
   update: (place: PluginPlace) => void
   open: (target: SnapshotTarget, data: Reading) => void
@@ -660,6 +661,7 @@ type PageProps = {
 }
 
 function Detail({
+  fromTask,
   item,
   initial,
   back,
@@ -730,7 +732,7 @@ function Detail({
         <div className="flex">
           {sidebar}
           <Back go={back} busy={saving}>
-            {place.fromSearch ? '返回搜索结果' : '返回插件库'}
+            {fromTask ? '返回任务清单' : place.fromSearch ? '返回搜索结果' : '返回插件库'}
           </Back>
         </div>
         <div className="flex plugin-actions">
@@ -1193,7 +1195,7 @@ export function Plugins(props: PageProps) {
           </div>
           {detail && (
             <Back go={back} busy={false}>
-              {place.fromSearch ? '返回搜索结果' : '返回插件库'}
+              {props.fromTask ? '返回任务清单' : place.fromSearch ? '返回搜索结果' : '返回插件库'}
             </Back>
           )}
         </div>

@@ -16,6 +16,7 @@ export const groups = {
   contexts: ['个人', '项目', '业务', '技术'],
 }
 export const isMaterial = (area) => area === 'rules' || area === 'contexts'
+export const isComposable = (area) => area === 'prompts' || isMaterial(area)
 export function groupOf(path) {
   const parts = path.split('/')
   return parts.length > 2 ? parts[1] : '未分类'

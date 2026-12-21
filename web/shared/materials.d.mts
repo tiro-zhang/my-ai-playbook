@@ -5,6 +5,7 @@ export const kinds: readonly Asset[]
 export const areas: readonly (Asset | 'inbox')[]
 export const groups: Record<Material, readonly string[]>
 export function isMaterial(area: string): area is Material
+export function isComposable(area: string): area is Material | 'prompts'
 export function groupOf(path: string): string
 export function editFields(
   category: Asset | 'inbox',

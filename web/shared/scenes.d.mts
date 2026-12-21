@@ -7,6 +7,7 @@ export function catalog(
   notes: Note[],
   presets: string[],
   prefs: Preferences,
+  savedScenes?: string[],
 ): { scenes: Scene[]; unassigned: number; total: number }
 export function matchesScene(note: Note, selected?: string[], unassigned?: boolean): boolean
 export function facetValue(value: string): string

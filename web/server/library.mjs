@@ -144,9 +144,9 @@ export function library(root) {
             reuse: reuse(area, content),
             content,
             revision,
-            // A same-byte replacement outside the workbench must also invalidate an open copy.
+            // Also invalidate saved references when an identical file replaces the original.
             copyRevision:
-              isMaterial(area) || area === 'prompts'
+              area !== 'inbox'
                 ? hash([revision, info.dev, info.ino, info.ctimeMs, info.mtimeMs].join(':'))
                 : undefined,
             generation: versions[path] ?? 0,

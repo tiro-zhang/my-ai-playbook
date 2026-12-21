@@ -11,6 +11,7 @@ import { skillSync } from './skill-sync.mjs'
 import { assetTrash } from './trash.mjs'
 import { materialImport } from './material-import.mjs'
 import { classification } from './classification.mjs'
+import { taskLibrary } from './task-library.mjs'
 import { snapshotSearch } from './snapshot-search.mjs'
 import { skillDocumentSearch } from './skill-document-search.mjs'
 import { byteLimit } from '../shared/materials.mjs'
@@ -26,6 +27,11 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
   const plugins = pluginLibrary(root, { home, gitRunner, pluginRunner })
   const { use, extract, ...sync } = skillSync(root, data, home, collection, plugins)
   const actions = new Map(Object.entries(sync).map(([key, run]) => ['/api/skill-sync/' + key, run]))
+  const taskLists = new Map()
+  for (const [key, run] of Object.entries(taskLibrary(root, data, plugins))) {
+    const routes = key.endsWith('/list') ? taskLists : actions
+    routes.set('/api/' + key, run)
+  }
   for (const [prefix, group] of [
     ['', plugins.actions],
     ['install/', plugins.install],
@@ -77,6 +83,8 @@ export function app(root, { home, gitRunner, pluginRunner } = {}) {
           return res.end(bin)
         }
         if (route === '/api/library') return res.end(JSON.stringify(data.list()))
+        if (taskLists.has(route))
+          return res.end(JSON.stringify(taskLists.get(route)(Object.fromEntries(url.searchParams))))
         if (route === '/api/image') {
           const path = url.searchParams.get('path')
           const bin = data.asset(path)

@@ -3,6 +3,7 @@ import type { SnapshotTarget, Source, Reading } from './SnapshotSearch'
 import { initial, type Scope } from './Lookup'
 import { kinds, type Note, type Personal } from './model'
 import type { PreparedHit } from './PersonalSkill'
+import type { Member } from './TaskLibrary'
 import type { Position } from './DocumentSearch'
 import { destination, slug } from '../shared/markdown.mjs'
 
@@ -53,7 +54,13 @@ type View = {
   plugin?: PluginPlace
 }
 type Snapshot = View & { top: number; scroll: number; grid: boolean }
-type Location = View & { owner?: string; prior?: Snapshot; searchDepth?: number }
+type Location = View & {
+  owner?: string
+  prior?: Snapshot
+  searchDepth?: number
+  taskOrigin?: string
+  taskVisit?: string
+}
 const blank: Trail = { past: [], future: [] }
 const routes = [
   'home',
@@ -173,6 +180,7 @@ export function useNavigation(
   notify: (text: string) => void,
 ) {
   const [savedView, setView] = useState<Location>(start)
+  const taskReturn = useRef<{ token: string; resume: () => void }>(undefined)
   const ready = !!library
   const owner = useRef(library)
   const switched =
@@ -258,7 +266,7 @@ export function useNavigation(
         leaving.plugin.selected = next.plugin.id
         leaving.plugin.trigger = next.plugin.trigger
       }
-      writeHistory({ ...leaving, prior, searchDepth: view.searchDepth })
+      writeHistory({ ...leaving, prior, searchDepth: view.searchDepth, taskVisit: view.taskVisit })
       if (next.prior?.plugin) next.searchDepth = (view.searchDepth || 0) + 1
       writeHistory(next, true)
     }
@@ -287,6 +295,34 @@ export function useNavigation(
     setView({ ...view, scope: next })
     listing()?.scrollTo(0, 0)
   }
+  // Keep the task and its temporary choices out of history, even for a self-link.
+  function openCompanion(target: Member, resume: () => void) {
+    const token = crypto.randomUUID()
+    taskReturn.current = { token, resume }
+    writeHistory({ ...snapshot(), prior, searchDepth: view.searchDepth, taskOrigin: token })
+    const next: Location =
+      'plugin' in target
+        ? {
+            scope: initial('plugins'),
+            trail: blank,
+            full: false,
+            plugin: { ...pluginList(library), id: target.plugin },
+          }
+        : {
+            scope: initial('all'),
+            trail: { ...blank, current: { path: target.path, top: 0 } },
+            full: false,
+          }
+    next.taskVisit = token
+    writeHistory(next, true)
+    setView(next)
+    window.scrollTo(0, 0)
+  }
+  const fromTask =
+    !!view.taskVisit &&
+    view.taskVisit === taskReturn.current?.token &&
+    !current?.file &&
+    !trail.past.length
   function openSnapshot(target: SnapshotTarget, data: Reading) {
     if (target.library !== library) return
     handoff.current = data
@@ -327,7 +363,7 @@ export function useNavigation(
     setView({ ...view, plugin: next })
   }
   function backToPlugins() {
-    if (plugin?.fromList || plugin?.fromSearch) return window.history.back()
+    if (fromTask || plugin?.fromList || plugin?.fromSearch) return window.history.back()
     navigate(
       { scope: initial('plugins'), trail: blank, full: false, plugin: pluginList(library) },
       false,
@@ -496,6 +532,7 @@ export function useNavigation(
   }
   const returning = useRef<ResultTarget | undefined>(undefined)
   function closeReader() {
+    if (fromTask) return window.history.back()
     navigate({ ...view, trail: blank, full: false }, false)
     returning.current = { path: trail.selected, top: origin.current, hit: trail.trigger }
   }
@@ -526,6 +563,11 @@ export function useNavigation(
         if (collection)
           returning.current = { hit: collection.trigger, top: saved?.top, source: 'collection' }
       }
+      if (next.taskOrigin && next.taskOrigin === taskReturn.current?.token) {
+        const { resume } = taskReturn.current
+        taskReturn.current = undefined
+        resume()
+      }
       setView(next)
     }
     window.addEventListener('popstate', pop)
@@ -535,6 +577,7 @@ export function useNavigation(
     if (!ready) return
     owner.current = library
     if (switched) {
+      taskReturn.current = undefined
       returning.current = undefined
       restore.current = undefined
       origin.current = 0
@@ -571,6 +614,8 @@ export function useNavigation(
   }, [current, page, ready])
   return {
     scope,
+    openCompanion,
+    fromTask,
     plugin,
     openSnapshot,
     reading,

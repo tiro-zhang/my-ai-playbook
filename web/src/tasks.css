@@ -1,0 +1,352 @@
+/* Saved relationships live beside the reader's existing recommendations. */
+.task-scene,
+.task-line,
+.task-actions,
+.task-row,
+.task-open,
+.task-order,
+.task-filter,
+.scene-ops,
+.task-line strong,
+.task-options label,
+.task-row label,
+.relation-options button {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.task-scene,
+.task-line,
+.task-row,
+.task-open,
+.relation-options button {
+  justify-content: space-between;
+}
+.task-scene {
+  margin-block: 14px 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.task-scene .secondary,
+.scene-ops,
+.task-order,
+.task-row > .link {
+  flex: none;
+}
+.scene-ops,
+.task-order {
+  gap: 3px;
+}
+.task-entry span,
+.task-scene button span {
+  font-variant-numeric: tabular-nums;
+  color: var(--blue);
+}
+.asset-relations {
+  font-size: 14px;
+  margin: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.asset-relations section {
+  padding-block: 5px;
+}
+.asset-relations section + section {
+  border-top: 1px solid var(--line);
+}
+.asset-relations svg,
+.task-scene svg,
+.relation-dialog svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.task-line {
+  min-height: 36px;
+}
+.task-line strong {
+  gap: 7px;
+}
+.task-line strong svg {
+  color: var(--muted);
+}
+.task-line .link {
+  font-size: 13px;
+}
+.task-row,
+.task-open {
+  width: 100%;
+  padding: 9px 0;
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.task-row + .task-row,
+.task-members > li + li {
+  border-top: 1px solid var(--line);
+}
+.task-row .task-open {
+  flex: 1;
+  padding: 0;
+}
+.task-open:hover:not(:disabled) {
+  color: var(--blue);
+}
+.task-row .task-open:disabled {
+  flex-wrap: wrap;
+  cursor: default;
+}
+.task-label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.task-label strong {
+  font-weight: 600;
+}
+.task-label small,
+.task-panel h3 small,
+.task-panel section > p,
+.task-empty p {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.task-panel .task-warning,
+.asset-relations .task-warning,
+.relation-dialog .task-warning {
+  color: var(--bad);
+  font-size: 13px;
+}
+.task-open svg {
+  color: var(--muted);
+}
+.task-row > .icon {
+  flex: none;
+}
+.relation-dialog .help {
+  margin-block: 10px 16px;
+}
+.task-input {
+  border-radius: 9px;
+  border: 1px solid var(--field);
+  background: white;
+  color: inherit;
+  font: inherit;
+  padding: 8px 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+.relation-options,
+.task-options {
+  margin: 12px 0;
+  overflow: auto;
+  max-height: 45dvh;
+  overscroll-behavior: contain;
+}
+.relation-options button,
+.task-options label {
+  width: 100%;
+  padding: 12px 10px;
+  border-radius: 9px;
+  font-weight: 400;
+  white-space: normal;
+}
+.relation-options button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.relation-options button:enabled:hover,
+.task-options label:hover {
+  background: var(--soft);
+}
+.task-options label:has(:checked) {
+  background: var(--light-blue);
+}
+.task-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.task-actions .task-danger {
+  color: var(--bad);
+}
+.task-actions .task-delete {
+  background: var(--bad);
+}
+.task-error {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.task-saved,
+.task-panel [role='status'] {
+  color: var(--teal);
+  padding: 9px 18px;
+}
+.task-empty {
+  padding: 28px 5px;
+  text-align: center;
+}
+.task-empty p {
+  margin-top: 7px;
+}
+.task-panel .manage-header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-panel .manage-header h2,
+.task-panel .manage-header p,
+.task-panel .file-warning {
+  max-height: 12dvh;
+  overflow: auto;
+}
+.task-form,
+.task-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.task-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  min-width: 0;
+}
+.task-form .task-input {
+  font-weight: 400;
+}
+.task-filter {
+  margin-top: 12px;
+  gap: 8px;
+}
+.task-filter select {
+  flex: 0 0 134px;
+}
+.task-options {
+  max-height: 38dvh;
+}
+.task-chosen,
+.task-use section {
+  align-self: start;
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 16px;
+}
+.task-chosen h3:not(:first-child) {
+  margin-top: 22px;
+}
+.task-chosen > p,
+.task-use section > p {
+  margin-top: 8px;
+}
+.task-members {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+}
+.task-members details {
+  margin: 0 0 10px;
+}
+.task-members summary {
+  color: var(--blue);
+  cursor: pointer;
+  font-size: 13px;
+}
+.task-members .material-text {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 30dvh;
+  overflow-wrap: anywhere;
+}
+.task-members li > p {
+  margin: 0 0 8px;
+}
+.task-panel .task-row label,
+.task-options label {
+  cursor: pointer;
+  flex: 1;
+}
+.task-row .task-order button {
+  width: 31px;
+  min-height: 34px;
+  padding: 4px;
+}
+.task-use {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.task-use section:first-child {
+  background: white;
+  border: 1px solid var(--line);
+}
+.task-panel .task-use .task-row > .link {
+  font-size: 13px;
+  max-width: 40%;
+  white-space: normal;
+}
+.task-use h3 small,
+.task-chosen h3 small {
+  margin-left: 6px;
+}
+.task-back {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .task-form,
+  .task-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .task-options {
+    max-height: 26dvh;
+  }
+  .task-chosen,
+  .task-use section {
+    padding: 12px;
+  }
+  .task-panel .task-row {
+    gap: 5px;
+  }
+  .task-row .task-order button {
+    width: 29px;
+    min-height: 39px;
+  }
+  .readbar:has(.task-back) {
+    flex-wrap: wrap;
+  }
+  .task-scene {
+    padding: 8px 10px;
+  }
+  .task-scene button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 610px) {
+  .scene-settings li > .scene-ops {
+    grid-row: 2;
+    grid-column: 1;
+    flex-wrap: wrap;
+    gap: 0 14px;
+  }
+  .scene-settings li > span:first-child {
+    min-width: 0;
+  }
+  .task-filter select {
+    flex-basis: 126px;
+  }
+  .task-panel .manage-footer {
+    gap: 6px;
+  }
+  .task-panel .task-order {
+    gap: 0;
+  }
+}
