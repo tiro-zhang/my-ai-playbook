@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/f53bc8e23f9e39210a1d2ebc5c473d27891930eddf87be39c6cb5c8815269795",
+  "path": "test/fixtures/released-output/v1.9.0-codex-agents-skills/openspec-propose",
+  "name": "openspec-propose",
+  "description": "Propose a new change with all artifacts generated in one step. Use when the user wants to quickly describe what they want to build and get a complete proposal with design, specs, and tasks ready for implementation.",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 12416,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:15.416Z",
+  "manifest": [
+    {
+      "path": "package/openspec-propose/SKILL.md",
+      "size": 11344,
+      "hash": "17e9089a3412bbd26d9c912e60d4b29ab3079e71c74fd0bed70aae03cc68afa9",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "91044d66395dd107a4c4474bcce7f416fa29db3ad4a12dfe0e17e26b3d2f5356",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

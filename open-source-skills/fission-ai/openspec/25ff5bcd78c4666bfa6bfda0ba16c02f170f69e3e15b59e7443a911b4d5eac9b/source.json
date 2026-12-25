@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/25ff5bcd78c4666bfa6bfda0ba16c02f170f69e3e15b59e7443a911b4d5eac9b",
+  "path": "skills/openspec-ff-change",
+  "name": "openspec-ff-change",
+  "description": "Fast-forward through OpenSpec artifact creation. Use when the user wants to quickly create all artifacts needed for implementation without stepping through each one individually. Also use when the user says \"openspec ff\" or \"opsx ff\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 13510,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.870Z",
+  "manifest": [
+    {
+      "path": "package/openspec-ff-change/SKILL.md",
+      "size": 12438,
+      "hash": "529ca0f084e7081d63f37d1f7f350267e459c0fd2f0aeddba552f153d918268d",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "be6ebc8f421e6bac144f1549f7cad0df8d6576ee435088994c84f97c1d6e552e",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

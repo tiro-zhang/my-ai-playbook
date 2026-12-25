@@ -73,7 +73,8 @@ try {
     }
     try {
       await page.goto(base + '/#all')
-      await select('插件库')
+      await click('高级管理', page.locator('.asset-tools'))
+      await click('插件库', dlg)
       await view.getByText('还没有收录插件').waitFor()
       assert.equal(await dlg.count(), 0)
       assert.equal(await button('资产库', page).getAttribute('aria-current'), 'page')
@@ -170,8 +171,8 @@ try {
         await page.locator('.skill-shortcuts').getByRole('button', { name: '插件库' }).count(),
         0,
       )
-      await click('管理', page)
-      await click('插件库', page.locator('.menu-options'))
+      await click('高级管理', page.locator('.asset-tools'))
+      await click('插件库', dlg)
       await view.getByText(/2 份快照/).waitFor()
       await page.goBack()
       await click('导入', page)
@@ -221,7 +222,10 @@ async function navigation(browser) {
   const category = page.getByLabel('按分类筛选')
   const button = (name, root = view) =>
     root.getByRole('button', { name, exact: typeof name === 'string' })
-  const plugins = button('插件库', page.locator('.asset-index'))
+  const openPlugins = async () => {
+    await button('高级管理', page.locator('.asset-tools')).press('Enter')
+    await button('插件库', page.locator('dialog[open]')).press('Enter')
+  }
   const old = button(/notes-kit · 1\.0\.0/)
   const notes = view.locator('summary').filter({ hasText: '分类与备注' })
   const selectedFile = view.getByText('旧版附录', { exact: true })
@@ -255,14 +259,14 @@ async function navigation(browser) {
       (r) => r.fulfill({ status: 500, json: { error: '模拟读取中断' } }),
       { times: 1 },
     )
-    await plugins.press('Enter')
+    await openPlugins()
     await view.getByText(/模拟读取中断/).waitFor()
     assert.equal(await view.getByText('还没有收录插件').count(), 0)
     await button('重试').press('Enter')
     await button(/展开版本/).waitFor()
     assert.equal(await old.count(), 0)
     assert.equal(await view.locator('[data-plugin]').count(), 1)
-    assert.equal(await plugins.getAttribute('aria-current'), 'page')
+    assert.equal(await button('资产库', page).getAttribute('aria-current'), 'page')
     assert.match(await view.locator('[data-plugin]').first().innerText(), /2\.0\.0/)
     const from = calls.length
     await find.fill('可复用')
@@ -397,7 +401,8 @@ async function cancelScans(browser) {
     )
     const initial = fileList(f.home)
     await p.goto((await f.listen()) + '/#all')
-    await button('插件库').click()
+    await button('高级管理', p.locator('.asset-tools')).click()
+    await button('插件库', dlg).click()
     await empty.waitFor()
     await button('扫描插件').click()
     await p.route(

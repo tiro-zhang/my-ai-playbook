@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/30c695ee67fb39c94cb85e890e8f680522e7319a709056efc1830b67e82f8e9f",
+  "path": ".agents/skills/verify-openspec-docs",
+  "name": "verify-openspec-docs",
+  "description": "Fact-checks OpenSpec user documentation with a fresh-context subagent that re-runs commands and checks claims against source. Manually triggered; not part of the drafting loop. Use when the user asks to verify, fact-check, or accuracy-check a docs page, section, or set of changed claims.",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 5318,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.662Z",
+  "manifest": [
+    {
+      "path": "package/verify-openspec-docs/SKILL.md",
+      "size": 4246,
+      "hash": "15d5d37aabc0faf46beb0f8883319fd3ec37f78901b5307efd58bd712be08ade",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "373b39961346c45b7263b724b756083077fba4662591072ee23f24fd7397b074",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

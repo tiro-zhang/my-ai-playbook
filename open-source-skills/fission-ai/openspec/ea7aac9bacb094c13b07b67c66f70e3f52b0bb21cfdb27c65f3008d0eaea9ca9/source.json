@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/ea7aac9bacb094c13b07b67c66f70e3f52b0bb21cfdb27c65f3008d0eaea9ca9",
+  "path": ".agents/skills/write-openspec-docs",
+  "name": "write-openspec-docs",
+  "description": "Switches into OpenSpec docs-writing mode; loads the house style guide and drafts or revises pages in its voice (action-first, no preamble, scannable). Use when writing or editing pages in the OpenSpec docs tree.",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 25729,
+  "licenseSize": 1072,
+  "count": 3,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.690Z",
+  "manifest": [
+    {
+      "path": "package/write-openspec-docs/SKILL.md",
+      "size": 3843,
+      "hash": "76f88281fc043582b575ec1368981773c81eed9c99f4fe461fc2e08d3c7ea717",
+      "exec": 0
+    },
+    {
+      "path": "package/write-openspec-docs/full-process.md",
+      "size": 3196,
+      "hash": "cc583610d61172135fa0ce839ca285589978c1a1fe26849562a42416a4812990",
+      "exec": 0
+    },
+    {
+      "path": "package/write-openspec-docs/writing.md",
+      "size": 17618,
+      "hash": "f38705bd140f044dbaa3ceb36d446fdf1e7bc5381aa0f9498a849896317b3780",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "aa4bfde5eff49b46a12b8801c712d3f7bf5a8120286b4d3539b2aa9c426f461c",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

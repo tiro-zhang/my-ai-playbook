@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/7785d882c53b82982b1cd30328cb2751418b68fe2d09a98f5a2911c183bb353e",
+  "path": "skills/openspec-verify-change",
+  "name": "openspec-verify-change",
+  "description": "Verify implementation matches OpenSpec change artifacts. Use when the user wants to validate that implementation is complete, correct, and coherent before archiving. Also use when the user says \"openspec verify\" or \"opsx verify\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 21656,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:15.022Z",
+  "manifest": [
+    {
+      "path": "package/openspec-verify-change/SKILL.md",
+      "size": 20584,
+      "hash": "dcb3bf9c19835f269e3df8009dc7c57baa9a5652cea5edef4a65c4b2814f086c",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "28e03cef00dba6bb877b4ef26f33d76cfcd13c96371a49db5ff331a44681b4e6",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

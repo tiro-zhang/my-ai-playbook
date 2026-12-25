@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/89d60d2f633ffc32ad5c4e9ea29bc701a55723a6ca963419cc73bf8b8455b610",
+  "path": "skills/openspec-onboard",
+  "name": "openspec-onboard",
+  "description": "Guided onboarding for OpenSpec - walk through a complete workflow cycle with narration and real codebase work. Also use when the user says \"openspec onboard\" or \"opsx onboard\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 18529,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.912Z",
+  "manifest": [
+    {
+      "path": "package/openspec-onboard/SKILL.md",
+      "size": 17457,
+      "hash": "f72abc4d4b5ea2ed4f278e2e11389318798843eee59ad4c1471ace008a286f38",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "90a2da47a15c42b49238f6915308b55077efd6bb401b2337ad5880da37ec2783",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

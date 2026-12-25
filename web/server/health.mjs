@@ -1,9 +1,7 @@
-import { setImmediate as yieldTurn } from 'node:timers/promises'
 import { check, hash } from './files.mjs'
 import { scoped } from './local-record.mjs'
 import { references } from './asset-usage.mjs'
 import { inspectAssets } from './diagnose-assets.mjs'
-import { evidenceDigest } from './version-content.mjs'
 import { assetPath } from './skill-packages.mjs'
 import { syncLabels } from '../shared/sync-state.mjs'
 import { message } from './operations.mjs'
@@ -70,41 +68,6 @@ function checkReferences(tasks, libraryId, notes, report) {
     }
   }
 }
-async function checkProofs(db, notes, report) {
-  const counts = report.counts
-  counts.never = counts.verified = counts.review = counts.unknown = 0
-  for (const note of notes.values()) {
-    const path = note.path
-    if (report.checked % 12 === 0) await yieldTurn()
-    try {
-      const unverified = note.info.state === '待验证'
-      if (unverified && !db.history.hadProof(path)) {
-        counts.never++
-        report.checked++
-        continue
-      }
-      const { live, data, stamp } = db.history.open(path)
-      const proof = data.proofs.at(-1)
-      const basis = { basis: proof?.id, verifiedAt: proof?.time, stamp }
-      if (unverified && !proof) counts.never++
-      else if (note.info.state === '需复查') {
-        counts.review++
-        report.problem('review', path, '已明确标记需复查', basis)
-      } else if (!proof) {
-        counts.unknown++
-        report.problem('review', path, '已验证声明缺少对应版本依据，请核对实际结果。', basis)
-      } else if (data.review || data.pending || proof.content !== evidenceDigest(live)) {
-        counts.review++
-        report.problem('review', path, '内容与原验证依据不再对应，需复查。', basis)
-      } else if (unverified) counts.never++
-      else counts.verified++
-      report.checked++
-    } catch (e) {
-      report.fail(path + ' · ' + message(e))
-    }
-  }
-}
-
 function checkSync(status, libraryId, report) {
   const { items, scopes } = status({ libraryId })
   report.counts.unchecked = 0
@@ -154,7 +117,7 @@ export function healthActions(root, db, tasks, status) {
   return {
     check: scoped(libraryId, ['group'], async ({ group }) => {
       check(
-        ['files', 'relationships', 'combinations', 'sync', 'verification'].includes(group),
+        ['files', 'relationships', 'combinations', 'sync'].includes(group),
         '请选择检查范围',
       )
       const failures = new Set()
@@ -178,8 +141,7 @@ export function healthActions(root, db, tasks, status) {
           const notes = new Map(
             library.notes.filter((n) => !n.path.startsWith('inbox/')).map((n) => [n.path, n]),
           )
-          if (group === 'verification') await checkProofs(db, notes, report)
-          else checkReferences(tasks, libraryId, notes, report)
+          checkReferences(tasks, libraryId, notes, report)
         }
       } catch (e) {
         report.fail(message(e))

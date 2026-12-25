@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/15290d2ed43beb86ad477ab526a5174ac5d2cab8ab3d704c3f1e8b4e1002f524",
+  "path": "skills/openspec",
+  "name": "openspec",
+  "description": "The starting point for anything OpenSpec. Use for any edit to openspec/config.yaml, even a single rule. Use when the user asks for OpenSpec work without naming a skill, is unsure how to do something in OpenSpec, asks where a change stands or what to do next, or asks for several OpenSpec steps at once. Also use when the user says \"openspec\" and no more specific OpenSpec skill fits.",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 10817,
+  "licenseSize": 1072,
+  "count": 4,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:15.076Z",
+  "manifest": [
+    {
+      "path": "package/openspec/SKILL.md",
+      "size": 5374,
+      "hash": "3efb997a866ba916c340a5e2f24ed7b9d0576460e13658849c8cb05d51ca6885",
+      "exec": 0
+    },
+    {
+      "path": "package/openspec/references/answers.md",
+      "size": 2661,
+      "hash": "859b359660cfad7f8fe3a365ee382428f4ee11e64ad4f65aa3ea891f91962de2",
+      "exec": 0
+    },
+    {
+      "path": "package/openspec/references/project-config.md",
+      "size": 1057,
+      "hash": "e34469441c3b325a5d62378502a15970ff702e09c013427032a152fa8a76e3e9",
+      "exec": 0
+    },
+    {
+      "path": "package/openspec/references/where-things-stand.md",
+      "size": 653,
+      "hash": "7abd5d2b62a3818a7a8e920d2207e609150564b7fd9c26043e922463380f8371",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "6f56f56aa7a2049eeec952ae5add771388f859b7910ebaf0e2b6322ae928fd9f",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

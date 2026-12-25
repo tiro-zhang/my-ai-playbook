@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/4dec88f6bdeebe254fae8960d3e7399e2599e9b121219f321d11e42c10b8e27e",
+  "path": ".agents/skills/draft-openspec-docs",
+  "name": "draft-openspec-docs",
+  "description": "Collaborative page-drafting mode for the OpenSpec docs. Builds a scratch plan inside the target page (purpose, structure, numbered draft steps), iterates on it with the user, then drafts one section per approved step and cleans up after itself. Use when a page needs a from-scratch rewrite or a new page is being shaped with the user in the loop.",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 4356,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.600Z",
+  "manifest": [
+    {
+      "path": "package/draft-openspec-docs/SKILL.md",
+      "size": 3284,
+      "hash": "749028518baf7b8d3bd8c590f2f9d96c991b6061d229a2035575433df9be65a3",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "b2036e3d372523cc7b9a8dea0c1b6cd7950662bf04ef42437cafbce67a0caa91",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

@@ -90,8 +90,8 @@ async function scenario(test, mobile = false) {
   }
   async function side(label) {
     await open('all')
-    if (!(await p.locator('.asset-index').isVisible())) await click('切换侧栏', p)
-    await click(label, p.locator('.asset-index').last())
+    await click('高级管理', p.locator('.asset-tools'))
+    await click(label)
     await has(label)
   }
   async function shot(tag) {
@@ -423,7 +423,6 @@ async function inspect({
   assert.deepEqual([fileList(agents), fileList(codex)], copies)
   assert.equal((await history()).proofs.length, 2)
   await back()
-  if (mobile) await click('返回列表')
 }
 
 async function partial({ f, root, p, api, side, click, field, has, dlg, back, shot }) {

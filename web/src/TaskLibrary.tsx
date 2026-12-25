@@ -9,6 +9,13 @@ import {
 } from 'react'
 import { api, type Data, type Note } from './model'
 import { sceneKey } from '../shared/scenes.mjs'
+import {
+  combinationVisitsKey,
+  readCombinationVisits,
+  recentCombinations,
+  rememberCombinationVisit,
+  type CombinationVisit,
+} from '../shared/combination-visits.mjs'
 
 export type PersonalRef = { path: string; version: string; generation: number }
 export type PluginRef = { plugin: string; name: string; version: string }
@@ -117,6 +124,21 @@ function indexBy<T>(items: T[], keys: (item: T) => string[]) {
 function useLibrary({ data, byPath, refresh, open, scene }: Props) {
   const relations = useRecords<Pair>('relationships', data)
   const combos = useRecords<Combination>('combinations', data)
+  const libraryId = data?.libraryId
+  const visitsKey = combinationVisitsKey(libraryId || '')
+  const [visits, setVisits] = useState<CombinationVisit[]>(() => readCombinationVisits(visitsKey))
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key === visitsKey) setVisits(readCombinationVisits(visitsKey))
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [visitsKey])
+  function used(id: string) {
+    if (!libraryId) return
+    setVisits((current) => rememberCombinationVisit(visitsKey, current, id))
+  }
+  const recent = useMemo(() => recentCombinations(visits, combos.items), [visits, combos.list])
   const notes = data?.notes || []
   const pairsFor = useMemo(
     () => indexBy(relations.items, (pair) => pair.map((x) => x.path)),
@@ -134,6 +156,8 @@ function useLibrary({ data, byPath, refresh, open, scene }: Props) {
   return {
     relations,
     combos,
+    recent,
+    used,
     notes,
     byPath,
     pairsFor,

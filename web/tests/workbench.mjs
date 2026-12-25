@@ -8,6 +8,7 @@ import sharp from 'sharp'
 import { app } from '../server/main.mjs'
 import { library } from '../server/library.mjs'
 import { inspect, setFields, relative } from '../shared/markdown.mjs'
+import { materialSection } from '../shared/materials.mjs'
 
 const dir = fs.mkdtempSync(join(tmpdir(), 'playbook-live-test-'))
 const shots = fs.mkdtempSync(join(tmpdir(), 'playbook-live-shots-'))
@@ -89,6 +90,49 @@ async function overflow(p) {
   }, p.viewportSize().width)
 }
 
+async function createCombination(name, note) {
+  const data = db.list()
+  const current = data.notes.find((n) => n.path === note.path)
+  const libraryId = encodeURIComponent(data.libraryId)
+  const list = await fetch(base + '/api/combinations/list?libraryId=' + libraryId).then((r) =>
+    r.json(),
+  )
+  const response = await fetch(base + '/api/combinations/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', origin: base },
+    body: JSON.stringify({
+      libraryId: data.libraryId,
+      revision: list.revision,
+      item: {
+        scene: '软件研发',
+        name,
+        materials: [
+          {
+            path: current.path,
+            version: current.copyRevision ?? current.revision,
+            generation: current.generation ?? 0,
+          },
+        ],
+        companions: [],
+      },
+    }),
+  })
+  const result = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(result))
+  return result.items.find((item) => item.name === name)
+}
+
+async function setFavorite(note, active) {
+  const current = db.list().notes.find((n) => n.path === note.path)
+  const response = await fetch(base + '/api/favorite', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', origin: base },
+    body: JSON.stringify({ path: current.path, active, revision: current.revision }),
+  })
+  const result = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(result))
+}
+
 async function captureAndCreate(p) {
   const { dialog, reader, click, field, heading, choose, copied, snap } = controls(p)
   const raw = '把检查回退责任人加进评审。\n先核对证据，再确认遗漏的条件。'
@@ -141,7 +185,7 @@ async function captureAndCreate(p) {
   await snap('guided')
   await dialog.getByText('草稿已暂存', { exact: true }).waitFor()
   await p.reload()
-  await p.locator('.draftList button').filter({ hasText: '技术方案评审' }).click()
+  await p.locator('.continue-work button').filter({ hasText: '技术方案评审' }).click()
   assert.equal(await field('提示词内容').inputValue(), prompt)
   assert.match(await field('正文', dialog).inputValue(), /核对证据/)
   await click('保存', dialog)
@@ -162,7 +206,10 @@ async function captureAndCreate(p) {
   await click('技术方案评审', reader)
   await click('返回列表', reader)
   await heading('常用资产')
+  await p.locator('.common-assets .asset-card').filter({ hasText: '技术方案评审' }).waitFor()
   assert.equal(await p.locator('.pending-row').count(), 0)
+  assert.equal(await p.locator('.pending').count(), 0)
+  assert(await p.locator('nav').getByRole('button', { name: '收件箱', exact: true }).isVisible())
   console.log('✓ 随手记、草稿、Codex 请求、表单恢复、引用、回链、前进和后退')
   await click('填入变量')
   assert.equal(await dialog.locator('textarea').count(), 2)
@@ -197,10 +244,12 @@ try {
   const p = await setup()
   const note = await captureAndCreate(p)
   await progressAndSearch(p, note)
+  await combinationVisits(p, note)
   await touchAndLayout()
   await imageAndQuote(p)
   await localDrafts(p)
   await limitedStorage()
+  await homeActions()
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
@@ -240,7 +289,9 @@ async function progressAndSearch(p, n) {
     )),
   )
   await click('工作台')
-  await click('继续执行')
+  await p.locator('.continue-work').getByText('SOP · 已完成 1 / 3 步', { exact: true }).waitFor()
+  await click('继续执行「每周工作复盘」', p.locator('.continue-work'))
+  await p.locator('.steps').waitFor()
   await snap('sop')
   await click('填入变量', reader)
   await field('工作记录').fill('自定义样本')
@@ -329,8 +380,67 @@ async function progressAndSearch(p, n) {
   console.log('✓ 组合筛选、符号搜索、浏览器前后退、沉浸阅读、快捷搜索返回原位')
 }
 
+async function combinationVisits(p, note) {
+  const first = await createCombination('首页组合甲', note)
+  const second = await createCombination('首页组合乙', note)
+  await p.reload()
+  await p.locator('.jot').waitFor()
+  const { dialog, click } = controls(p)
+  const visited = () =>
+    p.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('combination-visits-'))
+      return key ? JSON.parse(localStorage.getItem(key)).map((item) => item.id) : []
+    })
+  await click('管理场景', p.locator('.hero'))
+  await dialog.locator('[data-task-scene="软件研发"]').click()
+  await dialog.locator('.task-open').filter({ hasText: first.name }).click()
+  await dialog.getByRole('heading', { name: first.name, exact: true }).waitFor()
+  assert.deepEqual(await visited(), [first.id])
+  await click('返回', dialog)
+  await click('返回', dialog)
+  await click('完成')
+  await p.locator('.home-content .entry').filter({ hasText: note.info.title }).first().click()
+  await p.getByRole('region', { name: '所属任务组合' }).getByText(second.name, { exact: true }).click()
+  await dialog.getByRole('heading', { name: second.name, exact: true }).waitFor()
+  assert.deepEqual(await visited(), [second.id, first.id])
+  await click('返回', dialog)
+  await click('工作台', p.locator('nav'))
+  await click('打开组合「' + second.name + '」', p.locator('.continue-work'))
+  await dialog.getByRole('heading', { name: second.name, exact: true }).waitFor()
+  await click('返回', dialog)
+  await click('继续执行')
+  const steps = p.locator('.steps input')
+  for (let i = 0; i < (await steps.count()); i++) {
+    if (!(await steps.nth(i).isChecked())) await steps.nth(i).check()
+  }
+  await click('工作台')
+  assert.equal(await p.locator('.continue-work button').filter({ hasText: '每周工作复盘' }).count(), 0)
+  await setFavorite(note, false)
+  await setFavorite(db.list().notes.find((n) => n.path.startsWith('sop/')), false)
+  await p.reload()
+  await p.locator('.common-assets .asset-card').first().waitFor()
+  assert.deepEqual(await p.locator('.common-assets .asset-card h3').allTextContents(), [
+    '每周工作复盘',
+    '技术方案评审',
+  ])
+  assert.equal(await p.locator('.first-star').count(), 0)
+  console.log('✓ 组合入口、SOP 完成条件和无收藏时的最近使用回退')
+}
+
 async function touchAndLayout() {
   const p = await setup({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
+  await p.evaluate((id) => {
+    localStorage.setItem('combination-visits-' + id, JSON.stringify([{ id: 'missing', time: 1 }]))
+  }, db.list().libraryId)
+  await p.reload()
+  await p.locator('.jot').waitFor()
+  assert.equal(await p.locator('.continue-work').count(), 0)
+  assert.deepEqual(await p.locator('.common-assets .asset-card h3').allTextContents(), [
+    '每周工作复盘',
+    '技术方案评审',
+  ])
+  assert.deepEqual(await p.locator('.history .tabs button').allTextContents(), ['最近更新'])
+  assert.equal(await p.locator('.history .tabs button[aria-pressed="true"]').innerText(), '最近更新')
   const { click, reader, dialog, field, heading, choose, snap } = controls(p)
   async function widths(name) {
     for (const width of [
@@ -342,6 +452,12 @@ async function touchAndLayout() {
     }
     await snap('mobile-' + name)
   }
+  await p.setViewportSize({ width: 1440, height: 844 })
+  const heroBox = await p.locator('.hero').boundingBox()
+  const commonBox = await p.locator('.common-assets').boundingBox()
+  assert.ok(heroBox && heroBox.height < 220)
+  assert.ok(commonBox && commonBox.y < 844)
+  await snap('desktop-home')
   await widths('home')
   await click('开始执行')
   await heading('每周工作复盘', reader)
@@ -357,6 +473,9 @@ async function touchAndLayout() {
   await click('返回列表', reader)
   await click('资产库', p.locator('nav'))
   await heading('资产库')
+  assert.equal(await p.locator('.more-filters').isVisible(), false)
+  assert.equal(await field('类型筛选').isVisible(), true)
+  assert.equal(await field('工具筛选').isVisible(), true)
   await widths('library')
   await click('卡片视图')
   await widths('cards')
@@ -401,6 +520,8 @@ async function imageAndQuote(p) {
   assert(content.includes(relative(src, 'assets/' + asset)))
   assert.deepEqual(fs.readFileSync(join(dir, 'assets', asset)), bytes)
   await click('工作台')
+  assert.equal(await p.locator('.pending-row').count(), 1)
+  await p.locator('.pending').getByText('1', { exact: true }).waitFor()
   await click('整理「配图笔记」')
   await choose('工具经验')
   await field('存放目录', dialog).fill('Codex')
@@ -472,9 +593,279 @@ async function localDrafts(p) {
   await other.context().close()
   console.log('✓ 多场景切换、跨窗口草稿隔离、过期保存保护、清除单份草稿')
 }
+async function homeActions() {
+  const ruleText = '首页规则内容。'
+  const contextText = '首页上下文内容。'
+  for (const path of ['rules/项目', 'contexts/项目', 'skills/home-actions', 'inbox'])
+    fs.mkdirSync(join(dir, path), { recursive: true })
+  const directPrompt = '直接粘贴使用的检查清单。'
+  fs.writeFileSync(
+    join(dir, 'prompts/编程开发/直接复制提示词.md'),
+    '# 直接复制提示词\n\n## 可直接复制的提示词\n\n```text\n' + directPrompt + '\n```\n',
+  )
+  fs.writeFileSync(
+    join(dir, 'rules/项目/首页规则.md'),
+    '# 首页规则\n\n' + materialSection(ruleText),
+  )
+  fs.writeFileSync(
+    join(dir, 'contexts/项目/首页上下文.md'),
+    '# 首页上下文\n\n' + materialSection(contextText),
+  )
+  fs.writeFileSync(
+    join(dir, 'skills/home-actions/SKILL.md'),
+    '# 首页技能\n\n## 使用说明\n\n按说明使用。',
+  )
+  fs.writeFileSync(join(dir, 'inbox/首页待整理.md'), '# 首页待整理\n\n待处理。')
+  const p = await setup()
+  const { dialog, reader, click, field, heading, copied, snap } = controls(p)
+  const common = (title) => p.locator('.common-assets .asset-card').filter({ hasText: title })
+  const history = (title) => p.locator('.history .asset-row').filter({ hasText: title })
+  const libRow = (title) => p.locator('.result-set .asset-row').filter({ hasText: title })
+  const libCard = (title) => p.locator('.result-set .asset-card').filter({ hasText: title })
+  await click('复制规则', common('首页规则'))
+  await click('复制规则', dialog)
+  await dialog.getByText('已复制', { exact: true }).waitFor()
+  assert.equal(await copied(), ruleText)
+  await click('完成', dialog)
+  await click('复制上下文', common('首页上下文'))
+  await click('复制上下文', dialog)
+  await dialog.getByText('已复制', { exact: true }).waitFor()
+  assert.equal(await copied(), contextText)
+  await click('完成', dialog)
+  await common('首页技能').getByRole('button', { name: '打开使用说明', exact: true }).waitFor()
+  await click('打开使用说明「首页技能」', history('首页技能'))
+  await heading('首页技能', reader)
+  await click('返回列表', reader)
+  await click('资产库', p.locator('nav'))
+  // 桌面资产库列表视图分类型主动作与二级菜单
+  await click('打开使用说明「首页技能」', libRow('首页技能'))
+  await heading('首页技能', reader)
+  await click('返回列表', reader)
+  assert.equal(
+    await libRow('首页技能').getByRole('button', { name: '复制入口源码「首页技能」', exact: true }).count(),
+    0,
+  )
+  assert.equal(
+    await libRow('首页技能').getByRole('button', { name: '收藏「首页技能」', exact: true }).count(),
+    0,
+  )
+  await click('更多操作「首页技能」', libRow('首页技能'))
+  await click('复制入口源码', libRow('首页技能').locator('.menu-options'))
+  assert.equal(await copied(), '# 首页技能\n\n## 使用说明\n\n按说明使用。')
+  await click('更多操作「首页技能」', libRow('首页技能'))
+  await click('收藏', libRow('首页技能').locator('.menu-options'))
+  await p.getByText('已加入收藏', { exact: true }).waitFor()
+  await click('更多操作「首页技能」', libRow('首页技能'))
+  await libRow('首页技能')
+    .locator('.menu-options')
+    .getByRole('button', { name: '取消收藏', exact: true })
+    .waitFor()
+  await p.keyboard.press('Escape')
+  assert.equal(await libRow('首页技能').locator('.menu-options').count(), 0)
+  assert.ok(
+    await libRow('首页技能')
+      .getByRole('button', { name: '更多操作「首页技能」', exact: true })
+      .evaluate((el) => el === document.activeElement),
+  )
+  await click('填入变量「技术方案评审」', libRow('技术方案评审'))
+  await field('关注点').fill('列表验证')
+  await click('复制提示词', dialog)
+  await dialog.getByText('已复制填入后的文本', { exact: true }).waitFor()
+  assert.match(await copied(), /列表验证/)
+  await click('关闭预览', dialog)
+  assert.equal(
+    await libRow('技术方案评审').getByRole('button', { name: '复制提示词「技术方案评审」', exact: true }).count(),
+    0,
+  )
+  await click('更多操作「技术方案评审」', libRow('技术方案评审'))
+  await click('复制提示词', libRow('技术方案评审').locator('.menu-options'))
+  assert.match(await copied(), /重点检查\{\{关注点\}\}/)
+  await click('复制提示词「直接复制提示词」', libRow('直接复制提示词'))
+  assert.equal(await copied(), directPrompt)
+  await click('更多操作「直接复制提示词」', libRow('直接复制提示词'))
+  assert.equal(
+    await libRow('直接复制提示词').locator('.menu-options').getByRole('button', { name: '复制提示词' }).count(),
+    0,
+  )
+  await p.keyboard.press('Escape')
+  await click('复制规则「首页规则」', libRow('首页规则'))
+  await click('复制规则', dialog)
+  await dialog.getByText('已复制', { exact: true }).waitFor()
+  assert.equal(await copied(), ruleText)
+  await click('完成', dialog)
+  await click('更多操作「首页规则」', libRow('首页规则'))
+  assert.equal(
+    await libRow('首页规则').locator('.menu-options').getByRole('button', { name: '复制规则' }).count(),
+    0,
+  )
+  await p.keyboard.press('Escape')
+  await click('复制上下文「首页上下文」', libRow('首页上下文'))
+  await click('复制上下文', dialog)
+  await dialog.getByText('已复制', { exact: true }).waitFor()
+  assert.equal(await copied(), contextText)
+  await click('完成', dialog)
+  await click('开始执行「每周工作复盘」', libRow('每周工作复盘'))
+  await heading('每周工作复盘', reader)
+  await p.locator('.steps input').first().check()
+  await click('返回列表', reader)
+  await libRow('每周工作复盘')
+    .getByRole('button', { name: '继续执行「每周工作复盘」', exact: true })
+    .waitFor()
+  // 共享 ActionMenu 回归：工具栏「导入」菜单仍支持方向键和 Escape
+  await click('导入', p.locator('.asset-tools'))
+  await p.locator('.asset-tools .menu-options').waitFor()
+  await p.keyboard.press('ArrowDown')
+  await p.keyboard.press('Escape')
+  assert.equal(await p.locator('.asset-tools .menu-options').count(), 0)
+  // 桌面资产库卡片视图分类型主动作与二级菜单
+  await click('卡片视图')
+  assert.equal(
+    await libCard('首页技能').getByRole('button', { name: /收藏「首页技能」/ }).count(),
+    0,
+  )
+  await click('更多操作「首页技能」', libCard('首页技能'))
+  await click('取消收藏', libCard('首页技能').locator('.menu-options'))
+  await p.getByText('已取消收藏', { exact: true }).waitFor()
+  await click('更多操作「首页技能」', libCard('首页技能'))
+  await libCard('首页技能')
+    .locator('.menu-options')
+    .getByRole('button', { name: '收藏', exact: true })
+    .waitFor()
+  await p.keyboard.press('Escape')
+  await click('打开使用说明', libCard('首页技能'))
+  await heading('首页技能', reader)
+  await click('返回列表', reader)
+  await click('填入变量', libCard('技术方案评审'))
+  await field('关注点').fill('卡片验证')
+  await click('复制提示词', dialog)
+  await dialog.getByText('已复制填入后的文本', { exact: true }).waitFor()
+  assert.match(await copied(), /卡片验证/)
+  await click('关闭预览', dialog)
+  await click('复制提示词', libCard('直接复制提示词'))
+  assert.equal(await copied(), directPrompt)
+  await click('复制规则', libCard('首页规则'))
+  await click('复制规则', dialog)
+  await dialog.getByText('已复制', { exact: true }).waitFor()
+  assert.equal(await copied(), ruleText)
+  await click('完成', dialog)
+  await click('复制上下文', libCard('首页上下文'))
+  await click('复制上下文', dialog)
+  await dialog.getByText('已复制', { exact: true }).waitFor()
+  assert.equal(await copied(), contextText)
+  await click('完成', dialog)
+  await click('继续执行', libCard('每周工作复盘'))
+  await p.locator('.steps').waitFor()
+  await click('重置进度')
+  await click('返回列表', reader)
+  await click('列表视图')
+  // 桌面资产库高级筛选：默认收起、展开、数量、左侧类型联动、chips、搜索与阅读返回、批量选择保活
+  const moreFilters = p.locator('.more-filters')
+  await field('场景筛选').waitFor()
+  await moreFilters.waitFor()
+  assert.equal(await moreFilters.getAttribute('aria-expanded'), 'false')
+  assert.equal(await field('工具筛选').isVisible(), false)
+  assert.equal(await field('类型筛选').isVisible(), false)
+  await snap('desktop-library-collapsed')
+  await moreFilters.click()
+  assert.equal(await moreFilters.getAttribute('aria-expanded'), 'true')
+  assert.equal(await field('工具筛选').isVisible(), true)
+  await snap('desktop-library-expanded')
+  await field('工具筛选').selectOption('Codex')
+  assert.equal(await moreFilters.locator('.count').innerText(), '1')
+  assert.deepEqual(
+    (await p.locator('.result-set .row-text b').allTextContents()).sort(),
+    ['技术方案评审', '每周工作复盘'].sort(),
+  )
+  await moreFilters.click()
+  assert.equal(await moreFilters.getAttribute('aria-expanded'), 'false')
+  assert.equal(await field('工具筛选').isVisible(), false)
+  assert.equal(await moreFilters.locator('.count').innerText(), '1')
+  await p.locator('.criteria').getByRole('button', { name: '工具 · Codex', exact: true }).waitFor()
+  await p.locator('.asset-index').getByRole('button', { name: /^提示词/ }).click()
+  assert.equal(await moreFilters.locator('.count').innerText(), '2')
+  await p.locator('.criteria').getByRole('button', { name: '类型 · 提示词', exact: true }).waitFor()
+  assert.deepEqual(await p.locator('.result-set .row-text b').allTextContents(), ['技术方案评审'])
+  await field('当前列表内搜索').fill('评审')
+  assert.deepEqual(await p.locator('.result-set .row-text b').allTextContents(), ['技术方案评审'])
+  await p.locator('.result-set .entry').filter({ hasText: '技术方案评审' }).first().click()
+  await heading('技术方案评审', reader)
+  await click('返回列表', reader)
+  assert.equal(await field('当前列表内搜索').inputValue(), '评审')
+  assert.equal(await moreFilters.locator('.count').innerText(), '2')
+  await p.locator('.criteria').getByRole('button', { name: '工具 · Codex', exact: true }).waitFor()
+  await p.locator('.criteria').getByRole('button', { name: '类型 · 提示词', exact: true }).waitFor()
+  await click('批量选择', p.locator('.asset-tools'))
+  await p.getByRole('checkbox', { name: '选择「技术方案评审」', exact: true }).check()
+  await click('退出选择', p.locator('.asset-tools'))
+  assert.equal(await field('当前列表内搜索').inputValue(), '评审')
+  assert.equal(await moreFilters.locator('.count').innerText(), '2')
+  await click('工具 · Codex', p.locator('.criteria'))
+  assert.equal(await moreFilters.locator('.count').innerText(), '1')
+  await click('清除筛选', p.locator('.filters'))
+  assert.equal(await field('当前列表内搜索').inputValue(), '')
+  assert.equal(await moreFilters.locator('.count').count(), 0)
+  assert.equal(await p.locator('.criteria').count(), 0)
+  // 非资产库页面保持默认展示模式
+  await click('浏览历史', p.locator('.site-foot'))
+  await heading('最近浏览')
+  await libRow('首页技能')
+    .getByRole('button', { name: '复制入口源码「首页技能」', exact: true })
+    .waitFor()
+  await click('资产库', p.locator('nav'))
+  await p.locator('.result-set .entry').filter({ hasText: '技术方案评审' }).first().click()
+  await heading('技术方案评审', reader)
+  await click('返回列表', reader)
+  await click('工作台', p.locator('nav'))
+  await common('技术方案评审')
+    .getByRole('button', { name: '收藏「技术方案评审」', exact: true })
+    .waitFor()
+  assert.equal(
+    await common('技术方案评审')
+      .getByRole('button', { name: '更多操作「技术方案评审」', exact: true })
+      .count(),
+    0,
+  )
+  await click('填入变量', common('技术方案评审'))
+  await field('关注点').fill('首页验证')
+  await click('复制提示词', dialog)
+  await dialog.getByText('已复制填入后的文本', { exact: true }).waitFor()
+  assert.match(await copied(), /首页验证/)
+  await click('关闭预览', dialog)
+  assert.equal(
+    await history('技术方案评审').getByRole('button', { name: '复制提示词「技术方案评审」' }).count(),
+    0,
+  )
+  await click('资产库', p.locator('nav'))
+  await p.locator('.result-set .entry').filter({ hasText: '每周工作复盘' }).first().click()
+  await heading('每周工作复盘', reader)
+  await click('返回列表', reader)
+  await click('工作台', p.locator('nav'))
+  await click('开始执行', common('每周工作复盘'))
+  await p.locator('.steps input').first().check()
+  await click('返回列表', reader)
+  await click('继续执行', common('每周工作复盘'))
+  await p.locator('.steps').waitFor()
+  await click('返回列表', reader)
+  await click('整理「首页待整理」')
+  await heading('整理成资产', dialog)
+  await click('关闭', dialog)
+  await click('管理场景', p.locator('.hero'))
+  await dialog.locator('[data-task-scene="软件研发"]').click()
+  await dialog.locator('.task-open').filter({ hasText: '首页组合甲' }).click()
+  await heading('首页组合甲', dialog)
+  await click('返回', dialog)
+  await click('返回', dialog)
+  await click('完成', dialog)
+  await click('打开组合「首页组合甲」', p.locator('.continue-work'))
+  await heading('首页组合甲', dialog)
+  await click('返回', dialog)
+  await p.context().close()
+  console.log('✓ 首页与资产库列表/卡片分类型主动作均可完成，其他列表保持默认模式')
+}
+
 async function limitedStorage() {
   const p = await setup()
-  const { click, heading, reader } = controls(p)
+  const { click, heading, reader, dialog } = controls(p)
   await p.addInitScript(() =>
     Object.defineProperty(window, 'localStorage', {
       get() {
@@ -493,6 +884,11 @@ async function limitedStorage() {
   await click('卡片视图')
   await p.getByText('浏览器暂时无法保存视图偏好', { exact: true }).waitFor()
   await p.locator('.listing .asset-card').first().waitFor()
+  await click('工作台')
+  await click('管理场景', p.locator('.hero'))
+  await dialog.locator('[data-task-scene="软件研发"]').click()
+  await dialog.locator('.task-open').filter({ hasText: '首页组合甲' }).click()
+  await heading('首页组合甲', dialog)
   await p.context().close()
-  console.log('✓ 浏览器禁用本地存储时仍可操作，临时进度与偏好提示正常')
+  console.log('✓ 浏览器禁用本地存储时仍可操作，临时进度、组合使用与偏好提示正常')
 }

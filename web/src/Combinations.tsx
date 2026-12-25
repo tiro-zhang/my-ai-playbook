@@ -294,7 +294,7 @@ export function Combinations({
   close: () => void
   visit: Visit
 }) {
-  const { combos, forScene, refresh } = useTasks()
+  const { combos, forScene, refresh, used } = useTasks()
   const { scene } = view
   const items = forScene(scene)
   const [editor, setEditor] = useState<Combination | 'new'>()
@@ -310,6 +310,7 @@ export function Combinations({
       if (!fresh || fresh.libraryId !== data.libraryId) throw Error('无法核对当前资料库，请重试。')
       const item = resume?.item || latest?.items.find((x) => x.id === id)
       if (!item) throw Error(latest ? '组合已不存在，请重新选择。' : '无法读取组合，请重试。')
+      used(item.id)
       setSession(resume || { item, chosen: item.materials, skipped: [] })
     })
   }

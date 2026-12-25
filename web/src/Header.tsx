@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings2,
   Star,
   X,
 } from 'lucide-react'
@@ -38,6 +39,7 @@ type HeaderProps = {
   add: () => void
   refresh: () => void
   find: () => void
+  advanced: () => void
 }
 export function Header({
   page,
@@ -51,6 +53,7 @@ export function Header({
   add,
   refresh,
   find,
+  advanced,
 }: HeaderProps) {
   const active = [...kinds, 'templates', 'history', 'recent', 'search', 'plugins'].some(
     (k) => k === page,
@@ -119,6 +122,10 @@ export function Header({
           <IconButton className="keyboard" label="快捷键与使用说明" onClick={settings}>
             <Keyboard />
           </IconButton>
+          <button className="secondary advanced-entry" onClick={advanced} disabled={!enabled}>
+            <Settings2 />
+            <span>高级管理</span>
+          </button>
           <button className="primary new" aria-label="新建资产" onClick={add} disabled={!enabled}>
             <Plus />
             <span>新建资产</span>

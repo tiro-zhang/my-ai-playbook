@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/d866551628520c63159ce475eacac301b4a2a3676d4d60b74f1aea8589d5c6d2",
+  "path": "test/fixtures/released-output/v1.16.0-claude-skills/openspec-verify-change",
+  "name": "openspec-verify-change",
+  "description": "Verify implementation matches OpenSpec change artifacts. Use when the user wants to validate that implementation is complete, correct, and coherent before archiving. Also use when the user says \"openspec verify\" or \"opsx verify\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 21541,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:15.363Z",
+  "manifest": [
+    {
+      "path": "package/openspec-verify-change/SKILL.md",
+      "size": 20469,
+      "hash": "44d4ef9383d9ccfe4f0a96c0d0eafc662ec5644b00a5c973128d7de5eeccf781",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "1dc8df5d34799e99ada6535c5cbd3510a02405228648f0eba6deee16d2ae4777",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

@@ -111,7 +111,7 @@ export type EntryRef = Pick<Note, 'path' | 'revision'>
 export type Personal = EntryRef & { packageVersion: string }
 export const entryRef = ({ path, revision }: Note): EntryRef => ({ path, revision })
 export type Management =
-  | { mode: 'scenes' }
+  | { mode: 'advanced' | 'scenes' }
   | { mode: 'classification'; items: EntryRef[]; hidden?: string[]; scene?: string }
   | { mode: 'personal'; personal: Personal; finished: () => void }
   | { mode: 'scanRules' | 'markdown' }

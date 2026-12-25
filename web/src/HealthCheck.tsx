@@ -12,7 +12,6 @@ const labels = {
   relationships: '手动关联',
   combinations: '任务组合',
   sync: '同步一致性',
-  verification: '验证状态',
 }
 type Group = keyof typeof labels
 const groups = Object.keys(labels) as Group[]
@@ -32,8 +31,6 @@ type Issue = {
   toolIds?: string[]
   at?: number
   detail?: string
-  basis?: string
-  verifiedAt?: number
   retained?: boolean
   recovery?: boolean
 }
@@ -62,9 +59,8 @@ const actionNames = {
   relationships: '核对关联',
   combinations: '核对组合',
   sync: '查看同步状态',
-  verification: '查看版本',
 }
-type Action = 'view' | 'edit' | 'trash'
+type Action = 'view' | 'trash'
 
 export function HealthCheck({ libraryId, close, active }: Layer) {
   const open = useCare()
@@ -89,7 +85,7 @@ export function HealthCheck({ libraryId, close, active }: Layer) {
   const done = reports.length === groups.length
   const nameOf = (id: string) => tools.find((t) => t.id === id)?.label ?? id
   const summary = step
-    ? '检查中 · ' + labels[step] + '（' + (groups.indexOf(step) + 1) + '/5）'
+    ? '检查中 · ' + labels[step] + '（' + (groups.indexOf(step) + 1) + '/' + groups.length + '）'
     : !done
       ? '未检查'
       : partial
@@ -198,13 +194,10 @@ export function HealthCheck({ libraryId, close, active }: Layer) {
       )
         throw stale
       if (!running.current) return
-      if (action === 'edit') open({ type: 'edit', path: target })
-      else if (i.group === 'verification') open({ type: 'history', path: target, basis: i.basis })
-      else open({ type: 'details', path: target })
+      open({ type: 'details', path: target })
     })
   }
 
-  const counts = data.verification?.counts
   const sync = data.sync
   return (
     <CareDialog
@@ -223,7 +216,7 @@ export function HealthCheck({ libraryId, close, active }: Layer) {
       <div className="care-feature">
         <div>
           <h3 role="status">{summary}</h3>
-          <p>核对八类正式资产、直接引用、验证依据和已有同步记录。只读检查，不访问工具目录。</p>
+          <p>核对八类正式资产、直接引用、任务组合和已有同步记录。只读检查，不访问工具目录。</p>
           {done && !step && <p>本次检查 · {checkedTime(reports.at(-1)?.at)}</p>}
         </div>
       </div>
@@ -270,12 +263,6 @@ export function HealthCheck({ libraryId, close, active }: Layer) {
             进入同步状态
           </button>
         </div>
-      )}
-      {counts && counts.verified !== undefined && (
-        <p className="care-muted">
-          验证依据对应 {counts.verified} · 需复查 {counts.review} · 待验证 {counts.never} · 缺少依据{' '}
-          {counts.unknown}
-        </p>
       )}
       {returned && done && <p className="care-muted">当前保留上次结果。完成处理后请复检。</p>}
       {error && <p role="alert">{error}</p>}
@@ -337,7 +324,6 @@ export function HealthCheck({ libraryId, close, active }: Layer) {
                       </p>
                     )}
                     {i.detail && <p>{i.detail}</p>}
-                    {i.verifiedAt && <p>原验证依据 · {checkedTime(i.verifiedAt)}</p>}
                     {fallback && <p>请核对原位置、访问权限或回收站。</p>}
                     {i.retained && <p>上次结果，本次未能确认。</p>}
                   </div>
@@ -351,16 +337,6 @@ export function HealthCheck({ libraryId, close, active }: Layer) {
                       >
                         {fallback ? '查看回收站' : i.recovery ? '查看版本' : actionNames[i.group]}
                       </button>
-                      {i.group === 'verification' && available && (
-                        <button
-                          className="link"
-                          disabled={!!step}
-                          aria-disabled={busy}
-                          onClick={() => visit(i, 'edit')}
-                        >
-                          编辑验证状态
-                        </button>
-                      )}
                     </div>
                   )}
                 </li>

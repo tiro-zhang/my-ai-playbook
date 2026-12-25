@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/0a96bab25da83347a6419a05fac402c1004a0e014f49105d86803a127af5f378",
+  "path": ".agents/skills/release-openspec",
+  "name": "release-openspec",
+  "description": "Use this skill when releasing OpenSpec: audit merged work and changeset coverage, decide whether a catch-up changeset PR is needed, prepare or resume the Changesets Version Packages PR, cut a beta or stable release, verify publishing, and polish GitHub release notes. Also use when asked whether an open release PR is complete, what the next release step is, or to continue a release paused for human approval.",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 17789,
+  "licenseSize": 1072,
+  "count": 3,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.632Z",
+  "manifest": [
+    {
+      "path": "package/release-openspec/SKILL.md",
+      "size": 13265,
+      "hash": "40c7e4e782d00674ea253e7c7eafac35a5ea7a35a92a35c9a23ad6a877ba46e0",
+      "exec": 0
+    },
+    {
+      "path": "package/release-openspec/agents/openai.yaml",
+      "size": 230,
+      "hash": "6ee0dbe6824e3c14daf5403387f587cc3669f5925203b5dde08b7cf67a1b5602",
+      "exec": 0
+    },
+    {
+      "path": "package/release-openspec/references/release-notes.md",
+      "size": 3222,
+      "hash": "b2467edcd708361c957205e23e8408e8d55df0a58c7be6b1514f65211db76435",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "c680a201ada714102e781fcce2fce504393755ce0b7a517cdc91a268c2435638",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

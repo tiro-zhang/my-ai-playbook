@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/2fb0b2f9956197e2b3df16ba50f59e199a9bbf4aa4d59253b4f61637786e6b5c",
+  "path": "test/fixtures/released-output/v1.16.0-claude-skills/openspec-sync-specs",
+  "name": "openspec-sync-specs",
+  "description": "Sync delta specs from an OpenSpec change to main specs. Use when the user wants to update main specs with changes from a delta spec, without archiving the change. Also use when the user says \"openspec sync\" or \"opsx sync\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 16841,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:15.320Z",
+  "manifest": [
+    {
+      "path": "package/openspec-sync-specs/SKILL.md",
+      "size": 15769,
+      "hash": "f83f4d04930d68ea46a0fddd51c75127cb0a603d559d43d9e9d1a2bef66dd83e",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "8948d9da087703e92a69b4060d506335255fd2756122a154ac22c7809c06e57f",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

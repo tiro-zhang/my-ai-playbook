@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/8bd7bbcf86367c3e4a70cf9e0041ecf3c10884402ad352c315c5af2eca94e83c",
+  "path": "skills/openspec-bulk-archive-change",
+  "name": "openspec-bulk-archive-change",
+  "description": "Archive multiple completed OpenSpec changes at once. Use when archiving several parallel changes. Also use for a plural archive request - \"openspec bulk-archive\", \"opsx bulk-archive\", \"openspec archive all\", or \"openspec archive these changes\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 25422,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.788Z",
+  "manifest": [
+    {
+      "path": "package/openspec-bulk-archive-change/SKILL.md",
+      "size": 24350,
+      "hash": "3c0f601b335dca8fbe2be006708d2cb5a884706a3f3f92d59b7f747c7f4dda70",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "33b8be62a39350091583ff2aaa68794564ec550f14afc03d4df63da9f82d2f03",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

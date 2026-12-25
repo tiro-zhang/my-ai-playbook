@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/0afb8fe98899e498ef4e7d176b88e04ac4cbe6a959063808a24469a3aa71b787",
+  "path": "skills/openspec-archive-change",
+  "name": "openspec-archive-change",
+  "description": "Archive a completed OpenSpec change in the experimental workflow. Use when the user wants to finalize and archive a change after implementation is complete. Also use when the user says \"openspec archive\" or \"opsx archive\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 20352,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.762Z",
+  "manifest": [
+    {
+      "path": "package/openspec-archive-change/SKILL.md",
+      "size": 19280,
+      "hash": "f640747037f784e5efea61d85e6110339035480944513b50ff92301eb97e08c0",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "bb7b43ff310976cf5cf118a9a599c609c5f54949c336d70c7e2592c377c19cbb",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

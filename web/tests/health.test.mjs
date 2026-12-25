@@ -109,47 +109,18 @@ test('H3 一条关联和两套组合分别报告，缺失插件不回退到同�
   assert.equal((await f.scan('combinations')).issues.length, 3)
 })
 
-test('H4/H5 声明与实测依据分开，分类不失效，恢复、脚本变化、新确认和旧验证各有证据', async (t) => {
+test('H4/H5 验证不再是检查范围，普通保存保留旧状态标记和已有依据', async (t) => {
   const f = await setup(t)
+  await f.call('health/check', { group: 'verification' }, 400)
   const input = setState('# 预算\n\n实测样例已记录', '已验证')
-  const confirm = { libraryId: f.libraryId }
-  f.db.save({ path: rule, content: input, verification: confirm })
-  const first = f.db.history.open(rule).data.versions[0].id
-  const save = async (content, again = false) => {
-    const current = f.db.list().notes.find((n) => n.path === rule)
-    const stamp = f.db.history.open(rule).stamp
-    f.db.save({
-      path: rule,
-      revision: current.revision,
-      content,
-      ...(again && { verification: { ...confirm, stamp } }),
-    })
-  }
-  assert.equal((await f.scan('verification')).counts.verified, 1)
-  await save(setFields(input, { tags: ['分类变更'] }))
-  assert.equal((await f.scan('verification')).issues.length, 0)
-  await save(input.replace('样例', '新版'))
-  const issue = (await f.scan('verification')).issues[0]
-  assert.equal(issue.basis, first)
-  assert.equal(issue.path, rule)
-  assert.doesNotMatch(JSON.stringify(issue), /样例|实测/)
-  const { token } = await f.call('history/preview', { path: rule, stamp: issue.stamp, to: first })
-  await f.call('history/commit', { token })
-  assert.equal((await f.scan('verification')).counts.review, 1)
-  const versions = f.db.history.open(rule).data.versions.length
-  await save(input, true)
-  assert.equal(f.db.history.open(rule).data.versions.length, versions)
-  assert.equal((await f.scan('verification')).counts.verified, 1)
-  write(f.file('contexts/旧.md'), input)
-  write(f.file('prompts/未测.md'), '未测')
-  f.db.save({ path: skill, content: setState(header('demo'), '已验证'), verification: confirm })
-  const stale = f.db.history.open(skill).stamp
-  write(f.file('skills/demo/scripts/run.sh'), '脚本')
-  const current = f.db.list().notes.find((n) => n.path === skill)
-  assert.throws(() => f.db.save({ ...current, verification: { ...confirm, stamp: stale } }), /变化/)
-  const report = await f.scan('verification')
-  assert.deepEqual(report.counts, { verified: 1, review: 1, never: 1, unknown: 1 })
-  assert.ok(report.issues.find((i) => i.path === skill))
+  f.db.save({ path: rule, content: input, verification: { libraryId: f.libraryId } })
+  assert.equal(f.db.history.open(rule).data.proofs.length, 1)
+  const current = f.db.list().notes.find((n) => n.path === rule)
+  const content = setFields(input.replace('样例', '新版'), { tags: ['分类变更'] })
+  await f.call('save', { path: rule, revision: current.revision, content })
+  assert.equal(f.db.list().notes.find((n) => n.path === rule).info.state, '已验证')
+  assert.equal(f.db.history.open(rule).data.proofs.length, 1)
+  assert.equal((await f.scan('files')).issues.length, 0)
 })
 
 test('H1/H4 跨工具观察保留时间，共享冲突只报告一次，复检不读取外部目录', async (t) => {

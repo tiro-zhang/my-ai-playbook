@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/c8260d8f79858e41d475ca89243da9cab81c852dab6240d42973408648a0d7a4",
+  "path": "skills/openspec-new-change",
+  "name": "openspec-new-change",
+  "description": "Start a new OpenSpec change using the experimental artifact workflow. Use when the user wants to create a new feature, fix, or modification with a structured step-by-step approach. Also use when the user says \"openspec new change\" or \"opsx new\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 8056,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.891Z",
+  "manifest": [
+    {
+      "path": "package/openspec-new-change/SKILL.md",
+      "size": 6984,
+      "hash": "914c8202a299e391b8b29f8e9a9c025e0e8cc9b50f152b8a25a53576ec26202e",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "8a431a9878b6fe1333888169c0aa05cc8e10030e13029b835040da339d4a0dc9",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

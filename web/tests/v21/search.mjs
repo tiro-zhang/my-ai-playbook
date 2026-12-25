@@ -157,6 +157,7 @@ export async function scopes(f) {
   await field('当前列表内搜索').fill('分开看三笔账')
   await p.locator('.doc-hit').waitFor()
   const requests = calls.filter((c) => c === api).length
+  if (!f.mobile) await p.locator('.more-filters').click()
   await field('类型筛选').selectOption('Agent 规则')
   await p.getByText('没有符合条件的条目').waitFor()
   await p.waitForTimeout(300)

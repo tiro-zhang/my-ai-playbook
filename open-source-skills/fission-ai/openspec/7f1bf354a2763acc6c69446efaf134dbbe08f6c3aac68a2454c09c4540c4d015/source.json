@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/7f1bf354a2763acc6c69446efaf134dbbe08f6c3aac68a2454c09c4540c4d015",
+  "path": "test/fixtures/released-output/v1.16.0-claude-skills/openspec-explore",
+  "name": "openspec-explore",
+  "description": "Enter OpenSpec explore mode - a thinking partner for exploring ideas, investigating problems, and clarifying requirements in a project that uses OpenSpec. Use when the user wants to think through something before or during an OpenSpec change. Also use when the user says \"openspec explore\" or \"opsx explore\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 24543,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:15.212Z",
+  "manifest": [
+    {
+      "path": "package/openspec-explore/SKILL.md",
+      "size": 23471,
+      "hash": "a9d3068326c8b0b8bf77527f15c96e8251ab1738cf27e168ef837dc019eccf97",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "629b578aaae28bce18aa6c7cadaeb22a48654c945cf1452931730c715bf186ee",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

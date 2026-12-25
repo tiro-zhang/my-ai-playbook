@@ -6,10 +6,12 @@ import {
   Braces,
   CheckCheck,
   Copy,
-  Inbox,
+  Layers3,
+  MoreHorizontal,
   PenLine,
   Star,
 } from 'lucide-react'
+import { ActionMenu, type Choice } from './ActionMenu'
 import { types, kind, kinds, copyLabel, type DraftSummary, type Note, type Kind } from './model'
 import { type Dimension, Highlight, Matches, classify } from './Lookup'
 import { IconButton, when } from '../ui/common'
@@ -18,6 +20,7 @@ import { Capture, type CaptureState } from './Capture'
 import type { Management } from './model'
 import { sceneKey } from '../shared/scenes.mjs'
 import { isMaterial, groupOf } from '../shared/materials.mjs'
+import { useTasks } from './TaskLibrary'
 
 const tone = {
   prompts: 'blue',
@@ -112,24 +115,50 @@ function StarButton({ n, actions }: ItemProps) {
     </IconButton>
   )
 }
+function ItemMenu({ n, actions }: ItemProps) {
+  const k = kind(n)
+  const chosen = actions.favorites.includes(n.path)
+  const steps = n.reuse?.steps.length || 0
+  const extraCopy = k !== 'inbox' && (!!steps || k === 'skills' || canFill(n))
+  const choices: Choice[] = [
+    {
+      label: chosen ? '取消收藏' : '收藏',
+      Icon: Star,
+      run: () => actions.star(n),
+    },
+    ...(extraCopy ? [{ label: copyLabel(n), Icon: Copy, run: () => actions.copy(n) }] : []),
+  ]
+  return (
+    <ActionMenu
+      label="更多操作"
+      ariaLabel={'更多操作「' + n.info.title + '」'}
+      icon={MoreHorizontal}
+      choices={choices}
+      compact
+    />
+  )
+}
+export type EntryMode = 'default' | 'home' | 'library'
 function Card({
   n,
   actions,
   words,
   showStatus,
-}: { words: string[]; showStatus: boolean } & ItemProps) {
+  mode = 'default',
+}: { words: string[]; showStatus: boolean; mode?: EntryMode } & ItemProps) {
   const k = kind(n),
     steps = n.reuse?.steps.length || 0,
     done = actions.progress.done(n).length
   const status = classify(n, actions.organized)
   const fill = canFill(n)
   const memo = k === 'inbox' && !actions.organized.has(n.path)
+  const typed = mode === 'home' || mode === 'library'
   return (
     <article className={'asset-card ' + tone[k] + (n.path === actions.selected ? ' current' : '')}>
       <div className="flex between">
         <Pick n={n} actions={actions} />
         <Badge k={k} />
-        <StarButton n={n} actions={actions} />
+        {mode === 'library' ? <ItemMenu n={n} actions={actions} /> : <StarButton n={n} actions={actions} />}
       </div>
       <h3>
         <button className="stretch entry" data-path={n.path} onClick={() => actions.open(n)}>
@@ -144,7 +173,7 @@ function Card({
       {k === 'skills' && <small className="card-entry-path">{n.path}</small>}
       <DocumentMatches note={n} words={words} search={actions.search} />
       <div className="card-actions">
-        {showStatus ? (
+        {showStatus && k === 'inbox' ? (
           <span className="badge" data-status={status}>
             {status}
           </span>
@@ -162,6 +191,11 @@ function Card({
         {steps ? (
           <button className="mini-action" onClick={() => actions.open(n)}>
             {done === steps ? '查看步骤' : done ? '继续执行' : '开始执行'}
+            <ArrowUpRight />
+          </button>
+        ) : typed && k === 'skills' ? (
+          <button className="mini-action" onClick={() => actions.open(n)}>
+            打开使用说明
             <ArrowUpRight />
           </button>
         ) : memo ? (
@@ -198,6 +232,7 @@ export function Entries({
   words = [],
   compact = false,
   viewed = false,
+  mode = 'default',
 }: {
   items: Note[]
   actions: Actions
@@ -205,12 +240,21 @@ export function Entries({
   words?: string[]
   compact?: boolean
   viewed?: boolean
+  mode?: EntryMode
 }) {
+  const typed = mode === 'home' || mode === 'library'
   if (grid)
     return (
       <div className="card-grid">
         {items.map((n) => (
-          <Card key={n.path} n={n} actions={actions} words={words} showStatus={!compact} />
+          <Card
+            key={n.path}
+            n={n}
+            actions={actions}
+            words={words}
+            showStatus={!compact}
+            mode={mode}
+          />
         ))}
       </div>
     )
@@ -218,7 +262,9 @@ export function Entries({
     <div className={'rows' + (compact ? '' : ' detailed')}>
       {items.map((n) => {
         const k = kind(n),
-          status = classify(n, actions.organized)
+          status = classify(n, actions.organized),
+          steps = n.reuse?.steps.length || 0,
+          done = actions.progress.done(n).length
         const time = (viewed && actions.visits.get(n.path)) || n.updated
         const meta = [
           types[k].name,
@@ -256,7 +302,7 @@ export function Entries({
               {compact ? (
                 <span className="label">{n.info.scenes[0] || types[k].name}</span>
               ) : (
-                k !== 'inbox' && (
+                k === 'inbox' && (
                   <span className="badge" data-status={status}>
                     {status}
                   </span>
@@ -281,21 +327,50 @@ export function Entries({
                   <ArrowRight />
                 </button>
               ))}
-            <StarButton n={n} actions={actions} />
-            {canFill(n) && (
-              <IconButton
-                label={'填入变量「' + n.info.title + '」'}
-                onClick={() => actions.fill(n)}
+            {mode !== 'library' && <StarButton n={n} actions={actions} />}
+            {typed && steps ? (
+              <button
+                className="link"
+                aria-label={
+                  (done === steps ? '查看步骤「' : done ? '继续执行「' : '开始执行「') +
+                  n.info.title +
+                  '」'
+                }
+                onClick={() => actions.open(n)}
               >
-                <Braces />
-              </IconButton>
+                {done === steps ? '查看步骤' : done ? '继续执行' : '开始执行'}
+                <ArrowUpRight />
+              </button>
+            ) : typed && k === 'skills' ? (
+              <button
+                className="link"
+                aria-label={'打开使用说明「' + n.info.title + '」'}
+                onClick={() => actions.open(n)}
+              >
+                打开使用说明
+                <ArrowUpRight />
+              </button>
+            ) : (
+              <>
+                {canFill(n) && (
+                  <IconButton
+                    label={'填入变量「' + n.info.title + '」'}
+                    onClick={() => actions.fill(n)}
+                  >
+                    <Braces />
+                  </IconButton>
+                )}
+                {(!typed || !canFill(n)) && (
+                  <IconButton
+                    label={copyLabel(n) + '「' + n.info.title + '」'}
+                    onClick={() => actions.copy(n)}
+                  >
+                    <Copy />
+                  </IconButton>
+                )}
+              </>
             )}
-            <IconButton
-              label={copyLabel(n) + '「' + n.info.title + '」'}
-              onClick={() => actions.copy(n)}
-            >
-              <Copy />
-            </IconButton>
+            {mode === 'library' && <ItemMenu n={n} actions={actions} />}
             <DocumentMatches note={n} words={words} search={actions.search} />
           </article>
         )
@@ -338,7 +413,15 @@ export function Dashboard({
     .flatMap((p) => byPath.get(p) || [])
     .filter((n) => kind(n) !== 'inbox')
   const assets = notes.filter((n) => kind(n) !== 'inbox')
-  const viewing = recentTab === '最近浏览'
+  const recentAssets = recent.filter((n) => kind(n) !== 'inbox')
+  const common = starred.length ? starred : recentAssets.length ? recentAssets : assets
+  const { recent: recentTasks, open: openTask } = useTasks()
+  const running = assets.flatMap((n) => {
+    const steps = n.reuse?.steps.length || 0
+    const done = actions.progress.done(n).length
+    return steps && done > 0 && done < steps ? [{ n, done, steps }] : []
+  })
+  const viewing = recentTab === '最近浏览' && !!recent.length
   const latest = viewing ? recent : notes
   const next = pending[0]
   return (
@@ -346,13 +429,15 @@ export function Dashboard({
       <div className="home-content">
         {children || (
           <>
-            {!!drafts.length && (
-              <section className="draftList">
-                <h2>
-                  继续编辑 <span className="count">{drafts.length}</span>
-                </h2>
+            {!!(drafts.length || running.length || recentTasks.length) && (
+              <section className="draftList continue-work" aria-label="继续工作">
+                <h2>继续工作</h2>
                 {drafts.map((d) => (
-                  <button key={d.id} onClick={() => restore(d.id)}>
+                  <button
+                    key={d.id}
+                    aria-label={'继续编辑「' + d.title + '」'}
+                    onClick={() => restore(d.id)}
+                  >
                     <Badge k={d.category} compact />
                     <span>
                       <b>{d.title}</b>
@@ -360,7 +445,43 @@ export function Dashboard({
                         {types[d.category].name} · {when(d.updated)}
                       </small>
                     </span>
-                    恢复草稿
+                    继续编辑
+                    <ArrowRight />
+                  </button>
+                ))}
+                {running.map(({ n, done, steps }) => (
+                  <button
+                    key={n.path}
+                    aria-label={'继续执行「' + n.info.title + '」'}
+                    onClick={() => actions.open(n)}
+                  >
+                    <Badge k={kind(n)} compact />
+                    <span>
+                      <b>{n.info.title}</b>
+                      <small>
+                        SOP · 已完成 {done} / {steps} 步
+                      </small>
+                    </span>
+                    继续执行
+                    <ArrowRight />
+                  </button>
+                ))}
+                {recentTasks.map((item) => (
+                  <button
+                    key={item.id}
+                    aria-label={'打开组合「' + item.name + '」'}
+                    onClick={() => openTask({ scene: item.scene, id: item.id })}
+                  >
+                    <span className="kind violet">
+                      <i>
+                        <Layers3 />
+                      </i>
+                    </span>
+                    <span>
+                      <b>{item.name}</b>
+                      <small>任务组合 · {item.scene}</small>
+                    </span>
+                    打开组合
                     <ArrowRight />
                   </button>
                 ))}
@@ -409,36 +530,25 @@ export function Dashboard({
                 <Templates create={create} />
               </section>
             ) : (
-              <section>
+              <section className="common-assets">
                 <div className="section-head">
                   <h2>常用资产</h2>
-                  <button className="more" onClick={() => go('favorites')}>
-                    全部收藏
+                  <button className="more" onClick={() => go(starred.length ? 'favorites' : 'all')}>
+                    {starred.length ? '全部收藏' : '全部资产'}
                     <ArrowUpRight />
                   </button>
                 </div>
-                {starred.length ? (
-                  <Entries items={starred.slice(0, 3)} actions={actions} grid compact />
-                ) : (
-                  <div className="first-star">
-                    <Star />
-                    <span>给常用资产加星，下次就能从这里直接复用。</span>
-                    <button className="link" onClick={() => go('all')}>
-                      浏览资产库
-                      <ArrowRight />
-                    </button>
-                  </div>
-                )}
+                <Entries items={common.slice(0, 3)} actions={actions} grid compact mode="home" />
               </section>
             )}
             {!!notes.length && (
               <section className="history">
                 <div className="section-head">
                   <div className="tabs" role="group" aria-label="最近记录">
-                    {['最近浏览', '最近更新'].map((t) => (
+                    {[...(recent.length ? ['最近浏览'] : []), '最近更新'].map((t) => (
                       <button
                         key={t}
-                        aria-pressed={recentTab === t}
+                        aria-pressed={t === (viewing ? '最近浏览' : '最近更新')}
                         onClick={() => setRecentTab(t)}
                       >
                         {t}
@@ -450,16 +560,7 @@ export function Dashboard({
                     <ArrowUpRight />
                   </button>
                 </div>
-                {latest.length ? (
-                  <Entries items={latest.slice(0, 6)} actions={actions} viewed={viewing} compact />
-                ) : (
-                  <div className="calm">
-                    打开过的记录会出现在这里。
-                    <button className="link" onClick={() => setRecentTab('最近更新')}>
-                      查看最近更新
-                    </button>
-                  </div>
-                )}
+                <Entries items={latest.slice(0, 6)} actions={actions} viewed={viewing} compact mode="home" />
               </section>
             )}
           </>
@@ -467,18 +568,18 @@ export function Dashboard({
       </div>
       <aside>
         <Capture state={capture} />
-        <section className="pending">
-          <div className="section-head">
-            <h2>
-              待整理 <span className="count">{pending.length}</span>
-            </h2>
-            <button className="more" onClick={() => go('inbox', '待整理')}>
-              收件箱
-              <ArrowUpRight />
-            </button>
-          </div>
-          {pending.length ? (
-            pending.slice(0, 4).map((n) => (
+        {!!pending.length && (
+          <section className="pending">
+            <div className="section-head">
+              <h2>
+                待整理 <span className="count">{pending.length}</span>
+              </h2>
+              <button className="more" onClick={() => go('inbox', '待整理')}>
+                收件箱
+                <ArrowUpRight />
+              </button>
+            </div>
+            {pending.slice(0, 4).map((n) => (
               <div key={n.path} className="pending-row">
                 <button className="memo-title" data-path={n.path} onClick={() => actions.open(n)}>
                   <span>{n.info.title}</span>
@@ -492,18 +593,9 @@ export function Dashboard({
                   整理
                 </button>
               </div>
-            ))
-          ) : (
-            <div className="calm">
-              <Inbox />
-              <span>
-                {notes.some((n) => kind(n) === 'inbox')
-                  ? '全部整理完了'
-                  : '随手记的内容会出现在这里'}
-              </span>
-            </div>
-          )}
-        </section>
+            ))}
+          </section>
+        )}
       </aside>
     </div>
   )

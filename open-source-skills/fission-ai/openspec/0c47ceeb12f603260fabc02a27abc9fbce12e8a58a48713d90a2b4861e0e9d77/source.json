@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/0c47ceeb12f603260fabc02a27abc9fbce12e8a58a48713d90a2b4861e0e9d77",
+  "path": "test/fixtures/released-output/v1.16.0-claude-skills/openspec-continue-change",
+  "name": "openspec-continue-change",
+  "description": "Continue working on an OpenSpec change by creating the next artifact. Use when the user wants to progress their change, create the next artifact, or continue their workflow. Also use when the user says \"openspec continue\" or \"opsx continue\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 11779,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:15.188Z",
+  "manifest": [
+    {
+      "path": "package/openspec-continue-change/SKILL.md",
+      "size": 10707,
+      "hash": "f16c719eca5bed02899ca58f490371c9fe821ffaa5a542c8b75cd62b06721b62",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "8ae1d0e20214fcb9148e0d9a82e1e5262f11c376163fbe43be5492b12305171e",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

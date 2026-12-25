@@ -1,38 +1,33 @@
-import { type RefObject } from 'react'
+import { useId, useState, type RefObject } from 'react'
 import { OrganizeResults, selectionFor, type SelectionState } from './Selection'
 import {
   Bookmark,
   Puzzle,
-  Activity,
-  RefreshCw,
   Settings2,
   FolderInput,
   ScanLine,
   Upload,
   SquareCheckBig,
-  ArchiveRestore,
-  BarChart3,
   Layers3,
   FileInput,
   FileSearch,
-  FileStack,
   LayoutGrid,
   List,
   NotebookPen,
   PanelLeft,
   Search,
+  SlidersHorizontal,
   X,
 } from 'lucide-react'
 import { facets, unique } from '../shared/markdown.mjs'
 import { groupOf, isMaterial } from '../shared/materials.mjs'
-import { types, kinds, kind, statuses, type Note } from './model'
+import { types, kinds, kind, type Note } from './model'
 import { Badge, Entries, type Actions } from './Dashboard'
 import { SearchBox } from './Header'
 import { SourceTabs, SnapshotGroup, type SnapshotState } from './SnapshotSearch'
 import { SearchStatus } from './DocumentSearch'
 import { Scenes, chooseScene, useScenes } from './Scenes'
 import { useTasks } from './TaskLibrary'
-import { useCare } from './Care'
 import { sceneLabel } from '../shared/scenes.mjs'
 import { ActionMenu, type Choice } from './ActionMenu'
 import { type Dimension, type Scope, terms, keys, initial, dimensions } from './Lookup'
@@ -48,14 +43,11 @@ export function AssetIndex({
   notes,
   scope,
   update,
-  plugins,
 }: {
   notes: Note[]
   scope: Scope
   update: (next: Scope) => void
-  plugins: () => void
 }) {
-  const care = useCare()
   const selectType = (category: string[]) =>
     update({ ...scope, page: 'all', filters: { ...scope.filters, category } })
   const active = scope.filters.category
@@ -76,24 +68,6 @@ export function AssetIndex({
           </button>
         )
       })}
-      <h2>扩展管理</h2>
-      <div role="group" aria-label="扩展管理">
-        <button aria-current={scope.page === 'plugins' ? 'page' : undefined} onClick={plugins}>
-          <Puzzle />
-          插件库
-        </button>
-      </div>
-      <h2>资产管理</h2>
-      <div role="group" aria-label="资产维护">
-        <button onClick={() => care({ type: 'status' })}>
-          <RefreshCw />
-          同步状态
-        </button>
-        <button onClick={() => care({ type: 'health' })}>
-          <Activity />
-          健康检查
-        </button>
-      </div>
       <h2>场景</h2>
       <Scenes side scope={scope} update={update} />
     </aside>
@@ -133,14 +107,12 @@ export function Results({
   clear,
   input,
   exit,
-  stats,
   templates,
   quick,
   embedded,
   reading,
   sidebar,
   toggleSidebar,
-  plugins,
   selection,
   external,
 }: {
@@ -157,14 +129,12 @@ export function Results({
   clear: () => void
   input: RefObject<HTMLInputElement | null>
   exit: () => void
-  stats: () => void
   templates: () => void
   quick: () => void
   embedded?: boolean
   reading?: boolean
   sidebar: boolean
   toggleSidebar: () => void
-  plugins: () => void
 }) {
   const { query, filters, page } = scope
   const source = external ? scope.source || 'all' : 'personal'
@@ -204,7 +174,7 @@ export function Results({
         .map((n) => groupOf(n.path)),
     ),
     category: (assets ? [...kinds] : [...kinds, 'inbox' as const]).map((k) => types[k].name),
-    state: assets ? statuses : [...statuses, '待整理', '已整理'],
+    state: ['待整理', '已整理'],
     scenes: [],
     tools: [],
     tags: [],
@@ -222,15 +192,6 @@ export function Results({
     { label: '同步到工具', Icon: Upload, run: () => actions.manage({ mode: 'multi' }) },
     { label: '同步到 Codex', Icon: Upload, run: () => actions.manage({ mode: 'export' }) },
   ]
-  const management: Choice[] = [
-    { label: '模板中心', Icon: FileStack, run: templates },
-    { label: '查看统计', Icon: BarChart3, run: stats },
-    { label: '回收站', Icon: ArchiveRestore, run: () => actions.manage({ mode: 'trash' }) },
-    { label: '管理工具', Icon: Settings2, run: () => actions.manage({ mode: 'tools' }) },
-    { label: '开源收藏', Icon: Bookmark, run: () => actions.manage({ mode: 'collection' }) },
-    { label: '插件库', Icon: Puzzle, run: plugins },
-    { label: '批量同步', Icon: Upload, children: sync },
-  ]
   function toggle(key: Dimension, x: string) {
     if (key === 'scenes') return update(chooseScene(scope, x))
     const prior = filters[key] || []
@@ -242,11 +203,53 @@ export function Results({
       },
     })
   }
+  const [filtersExpanded, setFiltersExpanded] = useState(false)
+  const filterPanelId = useId()
   const allInbox = ['待整理', '已整理', '全部']
   const choices = keys.filter((key) =>
-    key === 'group'
-      ? !inbox && (!!options.group.length || !!filters.group?.length)
-      : !inbox || (key !== 'category' && key !== 'state' && key !== 'scenes'),
+    key === 'state'
+      ? inbox
+      : key === 'group'
+        ? !inbox && (!!options.group.length || !!filters.group?.length)
+        : !inbox || (key !== 'category' && key !== 'scenes'),
+  )
+  const primaryChoices = assets ? choices.filter((key) => key === 'scenes') : choices
+  const advancedChoices = assets ? choices.filter((key) => key !== 'scenes') : []
+  const advancedCount = advancedChoices.filter((key) => !!filters[key]?.length).length
+  const renderFilter = (key: Dimension) => (
+    <select
+      key={key}
+      value=""
+      className={
+        filters[key]?.length || (key === 'scenes' && scope.unassigned) ? 'filtered' : ''
+      }
+      aria-label={dimensions[key] + '筛选'}
+      onChange={(e) =>
+        e.target.selectedOptions[0].hasAttribute('data-unassigned')
+          ? update(chooseScene(scope))
+          : toggle(key, e.target.value)
+      }
+    >
+      <option disabled value="">
+        {dimensions[key]}
+        {filters[key]?.length
+          ? ' · ' + filters[key]!.length
+          : key === 'scenes' && scope.unassigned
+            ? ' · 1'
+            : ''}
+      </option>
+      {key === 'scenes' && !inbox && (
+        <option value=":empty" data-unassigned>
+          {scope.unassigned ? '✓ ' : ''}未设场景
+        </option>
+      )}
+      {options[key].map((x) => (
+        <option key={x} value={x}>
+          {filters[key]?.includes(x) ? '✓ ' : ''}
+          {key === 'scenes' ? sceneLabel(x) : x}
+        </option>
+      ))}
+    </select>
   )
   return (
     <div className="result-set">
@@ -287,7 +290,10 @@ export function Results({
                       )}
                     </>
                   )}
-                  <ActionMenu label="管理" icon={Settings2} choices={management} />
+                  <button onClick={() => actions.manage({ mode: 'advanced' })}>
+                    <Settings2 />
+                    高级管理
+                  </button>
                 </div>
               )}
               {inbox && (
@@ -383,41 +389,28 @@ export function Results({
             </span>
             {external && <small className="personal-label">仅筛选个人资料</small>}
             <div className="filters">
-              {choices.map((key) => (
-                <select
-                  key={key}
-                  value=""
-                  className={
-                    filters[key]?.length || (key === 'scenes' && scope.unassigned) ? 'filtered' : ''
-                  }
-                  aria-label={dimensions[key] + '筛选'}
-                  onChange={(e) =>
-                    e.target.selectedOptions[0].hasAttribute('data-unassigned')
-                      ? update(chooseScene(scope))
-                      : toggle(key, e.target.value)
-                  }
-                >
-                  <option disabled value="">
-                    {dimensions[key]}
-                    {filters[key]?.length
-                      ? ' · ' + filters[key]!.length
-                      : key === 'scenes' && scope.unassigned
-                        ? ' · 1'
-                        : ''}
-                  </option>
-                  {key === 'scenes' && !inbox && (
-                    <option value=":empty" data-unassigned>
-                      {scope.unassigned ? '✓ ' : ''}未设场景
-                    </option>
-                  )}
-                  {options[key].map((x) => (
-                    <option key={x} value={x}>
-                      {filters[key]?.includes(x) ? '✓ ' : ''}
-                      {key === 'scenes' ? sceneLabel(x) : x}
-                    </option>
-                  ))}
-                </select>
-              ))}
+              {primaryChoices.map(renderFilter)}
+              {!!advancedChoices.length && (
+                <>
+                  <button
+                    type="button"
+                    className={'more-filters' + (advancedCount ? ' filtered' : '')}
+                    aria-expanded={filtersExpanded}
+                    aria-controls={filterPanelId}
+                    onClick={() => setFiltersExpanded((v) => !v)}
+                  >
+                    <SlidersHorizontal />
+                    更多筛选
+                    {advancedCount > 0 && <span className="count">{advancedCount}</span>}
+                  </button>
+                  <div
+                    id={filterPanelId}
+                    className={'advanced-filters' + (filtersExpanded ? ' expanded' : '')}
+                  >
+                    {advancedChoices.map(renderFilter)}
+                  </div>
+                </>
+              )}
               {active && (
                 <button className="link" onClick={() => update(initial(page))}>
                   <X />
@@ -473,6 +466,7 @@ export function Results({
               grid={grid}
               words={terms(query)}
               viewed={page === 'history'}
+              mode={assets ? 'library' : 'default'}
             />
           ) : incomplete || (external && !externalEmpty) ? null : (
             <div className="empty">

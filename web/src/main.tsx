@@ -51,6 +51,7 @@ import { TaskProvider, type TaskView } from './TaskLibrary'
 import { Combinations } from './Combinations'
 import './tasks.css'
 import { CarePanels } from './CarePanels'
+import { AdvancedManagement } from './AdvancedManagement'
 import './care.css'
 const pages: Record<string, string> = {
   home: '工作台',
@@ -427,13 +428,11 @@ function App() {
       clear={() => remember()}
       input={nav.search}
       exit={nav.exit}
-      stats={() => setModal({ mode: 'stats' })}
       templates={() => setModal({ mode: 'templateCenter' })}
       quick={capture.expand}
       embedded={onHome}
       reading={!!current}
       {...indexControls}
-      plugins={plugins}
     />
   )
   const workspace = (
@@ -460,6 +459,7 @@ function App() {
         add={() => choose()}
         refresh={refresh}
         find={() => nav.beginSearch()}
+        advanced={() => setModal({ mode: 'advanced' })}
       />
       {error && (
         <div className="warning" role="alert">
@@ -527,9 +527,7 @@ function App() {
                   : 'frame secondary-layout'
             }
           >
-            {showIndex && (
-              <AssetIndex notes={notes} scope={scoped} update={nav.update} plugins={plugins} />
-            )}
+            {showIndex && <AssetIndex notes={notes} scope={scoped} update={nav.update} />}
             <section
               key={libraryPage ? 'all' : page}
               className="listing"
@@ -639,10 +637,24 @@ function App() {
           </div>
         </footer>
       )}
+      {modal?.mode === 'advanced' && (
+        <AdvancedManagement
+          close={close}
+          dismiss={() => setModal(undefined)}
+          manage={setModal}
+          plugins={plugins}
+          batch={() => {
+            setModal(undefined)
+            if (page !== 'all') go('all')
+            selection.begin()
+          }}
+          templates={() => setModal({ mode: 'templateCenter' })}
+          stats={() => setModal({ mode: 'stats' })}
+        />
+      )}
       {modal?.mode === 'index' && (
         <Dialog close={close}>
           <AssetIndex
-            plugins={plugins}
             notes={notes}
             scope={scoped}
             update={(s) => {

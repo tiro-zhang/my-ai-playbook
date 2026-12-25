@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/f07c0ea8dc0ad7864e740c70c9189a93eab36f63d7961e83785bc8b980fda072",
+  "path": "skills/openspec-apply-change",
+  "name": "openspec-apply-change",
+  "description": "Implement tasks from an OpenSpec change. Use when the user wants to start implementing, continue implementation, or work through tasks. Also use when the user says \"openspec apply\", \"opsx apply\", or \"openspec implement\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 13879,
+  "licenseSize": 1072,
+  "count": 1,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.726Z",
+  "manifest": [
+    {
+      "path": "package/openspec-apply-change/SKILL.md",
+      "size": 12807,
+      "hash": "db257a5123c9552bbc37da1c16bbfd388111d3e11c967d7b734aa05216e08e64",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "d610cbbaa9b67d0971639262455221b5431048da5b1b5c9086be68cdd990d065",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

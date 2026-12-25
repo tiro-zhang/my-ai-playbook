@@ -1,4 +1,4 @@
 interface:
   display_name: "内容组织与可读性"
-  short_description: "围绕读者的问题组织文章和方案，用场景、因果和实例讲清关键决策。"
-  default_prompt: "请用 $readable-writing 把这些材料写成读者能独立理解的文章，讲清问题、依据、方案和适用边界。"
+  short_description: "按阅读目的推荐全文与各章的写作方式，说明选择理由并给出结构调整建议。"
+  default_prompt: "请用 $readable-writing 评审这篇文档的内容组织，先结合读者和阅读目的说明全文及各章的当前写法、推荐写作方式和理由，再给出具体建议。"

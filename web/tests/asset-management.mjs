@@ -75,7 +75,44 @@ async function exercise(mobile) {
     const untouched = fileList(areas.project)
     const initial = fileList(base)
     await p.goto(url + '/#all')
-    await action('导入').waitFor()
+    await action('高级管理').first().waitFor()
+    if (mobile) await click('切换侧栏')
+    const index = p.locator('.asset-index').last()
+    await index.getByRole('heading', { name: '资产分类', exact: true }).waitFor()
+    await index.getByRole('heading', { name: '场景', exact: true }).waitFor()
+    await action('管理场景', index).waitFor()
+    assert.equal(await index.getByRole('heading', { name: '扩展管理', exact: true }).count(), 0)
+    assert.equal(await index.getByRole('heading', { name: '资产管理', exact: true }).count(), 0)
+    for (const removed of ['插件库', '同步状态', '健康检查'])
+      assert.equal(await action(removed, index).count(), 0)
+    await click(/^Skills/, index)
+    await p.locator('.skill-shortcuts').getByRole('button', { name: '扫描本机 Skill', exact: true }).waitFor()
+    await p.locator('.skill-shortcuts').getByRole('button', { name: '开源收藏', exact: true }).waitFor()
+    await p.locator('.skill-shortcuts').getByRole('button', { name: '批量同步', exact: true }).waitFor()
+    if (mobile) await click('切换侧栏')
+    await click(/^全部资产/, p.locator('.asset-index').last())
+    await click('高级管理', p.locator('.asset-tools'))
+    await title('高级管理')
+    for (const label of [
+      '导入 Markdown',
+      '扫描本机规则',
+      '扫描本机 Skill',
+      '组合使用',
+      '批量选择',
+      '模板中心',
+      '同步到工具',
+      '同步到 Codex',
+      '管理工具',
+      '同步状态',
+      '插件库',
+      '扫描插件',
+      '开源收藏',
+      '查看统计',
+      '健康检查',
+      '回收站',
+    ])
+      await action(label, dialog).waitFor()
+    await click('关闭', dialog)
     await p
       .locator('[data-path="skills/meeting-actions/SKILL.md"]')
       .getByText('本地 样例', { exact: true })
@@ -83,7 +120,30 @@ async function exercise(mobile) {
     await p.evaluate(() => window.dispatchEvent(new Event('focus')))
     assert.ok(!calls.some((u) => u.includes('skill-sync')))
     await snapshot('library')
-    await click('导入')
+    for (const [entry, heading] of [
+      ['同步状态', '同步状态'],
+      ['健康检查', '健康检查'],
+      ['导入 Markdown', '导入 Markdown'],
+      ['组合使用', '组合使用'],
+      ['模板中心', '模板中心'],
+      ['查看统计', '资产统计'],
+      ['管理工具', '管理工具'],
+      ['开源收藏', '开源收藏'],
+      ['同步到工具', '同步到工具'],
+    ]) {
+      await click('高级管理', p.locator('.asset-tools'))
+      await click(entry, dialog)
+      await title(heading)
+      assert.equal(await p.locator('dialog[open]').count(), 1)
+      await click('关闭', dialog)
+      await dialog.waitFor({ state: 'hidden' })
+    }
+    await click('高级管理', p.locator('.asset-tools'))
+    await click('插件库', dialog)
+    await p.locator('.plugin-page').getByRole('heading', { name: '插件库', exact: true }).waitFor()
+    await p.goBack()
+    await action('高级管理', p.locator('.asset-tools')).waitFor()
+    await click('高级管理', p.locator('.asset-tools'))
     if (!mobile) {
       await action('扫描本机 Skill').focus()
       await p.keyboard.press('Enter')
@@ -121,8 +181,13 @@ async function exercise(mobile) {
     else await click('取消', dialog)
     await dialog.waitFor({ state: 'hidden' })
     assert.deepEqual(fileList(base), initial)
-    if (!mobile) assert.ok(await action('导入').evaluate((el) => el === document.activeElement))
-    await click('导入')
+    if (!mobile)
+      assert.ok(
+        await action('高级管理', p.locator('.asset-tools')).evaluate(
+          (el) => el === document.activeElement,
+        ),
+      )
+    await click('高级管理', p.locator('.asset-tools'))
     await click('扫描本机 Skill')
     await check(/选择 review-notes/)
     await check(/选择 meeting-actions/)
@@ -137,8 +202,7 @@ async function exercise(mobile) {
     const doc = join(root, 'skills/review-notes')
     assert.deepEqual(fileList(doc), original)
     assert.equal(db.list().notes.length, 4)
-    await click('管理')
-    await click('批量同步')
+    await click('高级管理', p.locator('.asset-tools'))
     await click('同步到 Codex')
     await check(/选择 review-notes/)
     await dialog.getByLabel('写入目标').selectOption('agents')
@@ -175,6 +239,7 @@ async function exercise(mobile) {
     assert.deepEqual(fileList(doc), original)
     await click('批量选择')
     await checkRow('提炼访谈要点')
+    if (!mobile) await hit(p.locator('.more-filters'))
     await p.getByLabel('类型筛选').selectOption('SOP')
     await checkRow('整理学习资料')
     await p.getByText('已选 2 项 · 隐藏 1 项', { exact: true }).click()
@@ -185,7 +250,7 @@ async function exercise(mobile) {
     await click('确认移入回收站', dialog)
     await title('移入回收站结果')
     await click('完成', dialog)
-    await click('管理')
+    await click('高级管理', p.locator('.asset-tools'))
     await click('回收站')
     await action('彻底删除').waitFor()
     await snapshot('trash')

@@ -10,11 +10,15 @@ export function ActionMenu({
   icon: Icon,
   choices,
   align = 'right',
+  compact = false,
+  ariaLabel,
 }: {
   label: string
   icon: LucideIcon
   choices: Choice[]
   align?: 'left' | 'right'
+  compact?: boolean
+  ariaLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const [sub, setSub] = useState<string>()
@@ -44,7 +48,7 @@ export function ActionMenu({
   return (
     <div
       ref={root}
-      className={'action-menu align-' + align}
+      className={'action-menu align-' + align + (compact ? ' compact-menu' : '')}
       onKeyDown={(e) => {
         if (!open) return
         if (e.key === 'Escape') {
@@ -63,13 +67,25 @@ export function ActionMenu({
         }
       }}
     >
-      <button ref={trigger} aria-expanded={open} onClick={() => (open ? dismiss() : setOpen(true))}>
+      <button
+        ref={trigger}
+        className={compact ? 'icon menu-trigger' : undefined}
+        aria-label={ariaLabel || (compact ? label : undefined)}
+        title={compact ? label : undefined}
+        aria-expanded={open}
+        onClick={() => (open ? dismiss() : setOpen(true))}
+      >
         <Icon />
-        {label}
-        <ChevronDown />
+        {!compact && label}
+        {!compact && <ChevronDown />}
       </button>
       {open && (
-        <div ref={popup} role="group" aria-label={sub || label} className="menu-options">
+        <div
+          ref={popup}
+          role="group"
+          aria-label={sub || ariaLabel || label}
+          className="menu-options"
+        >
           {sub && (
             <button onClick={() => setSub(undefined)}>
               <ChevronLeft />

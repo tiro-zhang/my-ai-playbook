@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
-import { api, labels, statuses, types, title, type Data, type Note, type Kind } from './model'
+import { api, labels, types, title, type Data, type Note, type Kind } from './model'
 import {
   inspect,
   relative,
   relocateLinks,
-  setState,
   setFields,
   facets,
   unique,
@@ -155,7 +154,6 @@ export function Editor(props: Props) {
   const [error, setError] = useState('')
   const [pane, setPane] = useState(f.source ? '原文' : '预览')
   const [editing, setEditing] = useState(true)
-  const [confirmed, confirmState] = useState<{ path: string; content: string; stamp?: string }>()
   const [leaving, setLeaving] = useState(false)
   const quick = k === 'inbox' && !f.path && !f.duplicate
   const input = useRef<HTMLTextAreaElement>(null)
@@ -214,32 +212,6 @@ export function Editor(props: Props) {
       locked.current = false
     }
   }
-  async function verify(fields: Fields) {
-    const candidate = render(fields)
-    const stamp = fields.path
-      ? (
-          await api<{ stamp: string }>('history/list', {
-            libraryId: data.libraryId,
-            path: fields.path,
-          })
-        ).stamp
-      : undefined
-    if (!confirm('请确认已实际验证当前内容，结果和条件已记录。Skill 的验证包括脚本和资源。')) return
-    const proof = { ...candidate, stamp }
-    confirmState(proof)
-    return proof
-  }
-  function chooseState(value: string) {
-    const patch = f.form ? { form: { ...f.form, state: value } } : { text: setState(f.text, value) }
-    if (value !== '已验证') {
-      confirmState(undefined)
-      change(patch)
-      return
-    }
-    void run(async () => {
-      if (await verify({ ...f, ...patch })) change(patch)
-    })
-  }
   function save() {
     if (isMaterial(k)) {
       const issue = !f.path && nameIssue(f.name.trim())
@@ -261,24 +233,12 @@ export function Editor(props: Props) {
     if (f.source && !info.sources.includes(f.source.path))
       return setError('来源链接不在独立段落，请检查未闭合的代码块。')
     void run(async () => {
-      let verification
-      if (
-        k !== 'inbox' &&
-        info.state === '已验证' &&
-        (latest?.info.state !== '已验证' || confirmed)
-      ) {
-        const proof =
-          confirmed?.path === path && confirmed.content === content ? confirmed : await verify(f)
-        if (!proof) return
-        verification = { libraryId: data.libraryId, stamp: proof.stamp }
-      }
       const draft = await persist()
       const result = await api<{ path: string; warning?: string }>('save', {
         path,
         content,
         revision: f.base,
         draft,
-        verification,
       })
       saved(path, result.warning)
     })
@@ -401,59 +361,24 @@ export function Editor(props: Props) {
                   </datalist>
                 </label>
               ))}
-            {k !== 'inbox' && (
-              <>
-                {facets.map((key) => (
-                  <MultiValue
-                    key={key}
-                    label={labels[key]}
-                    values={info[key]}
-                    options={
-                      key === 'scenes' ? sceneNames : unique(data.notes.flatMap((n) => n.info[key]))
-                    }
-                    disabled={!!info.warning}
-                    change={(v) =>
-                      f.form
-                        ? updateForm({ metadata: { ...f.form.metadata, [key]: unique(v) } })
-                        : change({ text: setFields(f.text, { [key]: v }) })
-                    }
-                  />
-                ))}
-                <label>
-                  验证状态
-                  <select
-                    aria-label="验证状态"
-                    value={info.state}
-                    onChange={(e) => chooseState(e.target.value)}
-                  >
-                    {statuses.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            )}
+            {k !== 'inbox' &&
+              facets.map((key) => (
+                <MultiValue
+                  key={key}
+                  label={labels[key]}
+                  values={info[key]}
+                  options={
+                    key === 'scenes' ? sceneNames : unique(data.notes.flatMap((n) => n.info[key]))
+                  }
+                  disabled={!!info.warning}
+                  change={(v) =>
+                    f.form
+                      ? updateForm({ metadata: { ...f.form.metadata, [key]: unique(v) } })
+                      : change({ text: setFields(f.text, { [key]: v }) })
+                  }
+                />
+              ))}
           </div>
-          {k !== 'inbox' && latest?.info.state === '已验证' && info.state === '已验证' && (
-            <div className="proof-control">
-              <button
-                className="link"
-                type="button"
-                onClick={() => {
-                  if (confirmed) confirmState(undefined)
-                  else
-                    void run(async () => {
-                      await verify(f)
-                    })
-                }}
-              >
-                {confirmed ? '取消本次验证' : '重新确认验证'}
-              </button>
-              <span>
-                {confirmed ? '保存时记录本次验证依据。' : '如已实际验证新版，可在保存时更新依据。'}
-              </span>
-            </div>
-          )}
           <small className="target">
             保存到{' '}
             {!f.path && !f.name.trim() && k !== 'skills' ? path.slice(0, -3) + '〈标题〉.md' : path}

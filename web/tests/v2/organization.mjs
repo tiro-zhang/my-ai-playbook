@@ -184,6 +184,7 @@ export async function batchSelection(f) {
   await click('批量选择')
   assert.ok(await button('设置分类').isDisabled())
   await hit(field('选择「分镜助手」'))
+  if (!f.mobile) await hit(p.locator('.more-filters'))
   const types = field('类型筛选')
   await types.selectOption('SOP')
   await hit(field('选择「流程」'))

@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "id": "fission-ai/openspec/dd3058e15f3c1b57a4ef641b40f46dc0f6b2588034f0a4a9025eb5e5ac4af0da",
+  "path": "skills/openspec-explore",
+  "name": "openspec-explore",
+  "description": "Enter OpenSpec explore mode - a thinking partner for exploring ideas, investigating problems, and clarifying requirements in a project that uses OpenSpec. Use when the user wants to think through something before or during an OpenSpec change. Also use when the user says \"openspec explore\" or \"opsx explore\".",
+  "owner": "fission-ai",
+  "repo": "openspec",
+  "commit": "cbd4eddfba9997ad58bdc51c69b3f1d39013a239",
+  "size": 10813,
+  "licenseSize": 1072,
+  "count": 3,
+  "notices": [
+    "LICENSE"
+  ],
+  "saved": "2026-12-24T07:58:14.843Z",
+  "manifest": [
+    {
+      "path": "package/openspec-explore/SKILL.md",
+      "size": 6832,
+      "hash": "6a0a3c069f4b5e1b84ec260933a1d00e2998bb7562ad62fb9a77f13450b24440",
+      "exec": 0
+    },
+    {
+      "path": "package/openspec-explore/references/create-change.md",
+      "size": 1481,
+      "hash": "d98c74f6977ca213ed0fa13c992377744dab1d69a654cde29e9946dca1d6baa5",
+      "exec": 0
+    },
+    {
+      "path": "package/openspec-explore/references/project-recovery.md",
+      "size": 1428,
+      "hash": "72dbd6da8398e7bea1166e148b983c2ca851ab8acebb025bf0f998a92f9f8552",
+      "exec": 0
+    },
+    {
+      "path": "licenses/LICENSE",
+      "size": 1072,
+      "hash": "2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2",
+      "exec": 0
+    }
+  ],
+  "digest": "89fefd1019ca6f950003ab006a8a78a83477c127100a35396511b2eb4c5ee832",
+  "licenseDigest": "223a3721029bc3c9aff23579116da3339bb928e66a219b3223ee476fdcd07c69"
+}

@@ -31,7 +31,6 @@ import { RunSteps, Reusable, snippet } from './Reuse'
 import { Badge } from './Dashboard'
 import { Relationships } from './Relationships'
 import { when } from '../ui/common'
-import { classify } from './Lookup'
 import { isMaterial, groupOf } from '../shared/materials.mjs'
 export function Dialog({
   children,
@@ -361,9 +360,6 @@ export function Reader({
                 <div className="bar">
                   <Badge k={k} />
                   <small>更新于{when(n.updated)}</small>
-                  <span className="badge" data-status={classify(n, actions.organized)}>
-                    {classify(n, actions.organized)}
-                  </span>
                   <div className="pair">
                     <button className={raw ? '' : 'on'} onClick={() => setRaw(false)}>
                       正文

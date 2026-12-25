@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { types, kinds, kind, statuses, formatDay, type Note } from './model'
+import { types, kinds, kind, formatDay, type Note } from './model'
 import { sceneLabel } from '../shared/scenes.mjs'
 import { useScenes } from './Scenes'
 import { Dialog } from './Reader'
@@ -100,11 +100,9 @@ export function Stats({
         本地库共 {assets.length} 篇资产。收件箱的 {notes.length - assets.length} 条记录单独计算。
       </p>
       <div className="topics">
-        {statuses.map((status) => (
-          <button key={status} onClick={() => go('all', status)}>
-            {status} {assets.filter((n) => n.info.state === status).length}
-          </button>
-        ))}
+        {assets.length > 0 && (
+          <button onClick={() => go('all')}>全部资产 {assets.length}</button>
+        )}
       </div>
       {assets.length ? (
         <Charts assets={assets} go={go} />

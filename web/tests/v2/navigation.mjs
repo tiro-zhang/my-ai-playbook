@@ -41,11 +41,6 @@ export async function menus(f) {
     ['导入', '导入 Markdown'],
     ['导入', '扫描本机规则'],
     ['导入', '扫描本机 Skill'],
-    ['管理', '模板中心'],
-    ['管理', '查看统计'],
-    ['管理', '回收站'],
-    ['管理', '管理工具'],
-    ['管理', '开源收藏'],
   ]) {
     await click(group, bar)
     assert.equal(await button(group, bar).getAttribute('aria-expanded'), 'true')
@@ -55,12 +50,19 @@ export async function menus(f) {
     await shot('opened-' + item)
     await leave(group)
   }
+  for (const item of ['模板中心', '查看统计', '回收站', '管理工具', '开源收藏']) {
+    await click('高级管理', bar)
+    await click(item, dialog)
+    await dialog.locator('h2').waitFor()
+    await shot('opened-' + item)
+    await leave('高级管理')
+  }
   if (!mobile) {
-    await click('管理', bar)
+    await click('导入', bar)
     await p.keyboard.press('ArrowDown')
-    assert.ok(await button('查看统计', popup).evaluate((el) => el === document.activeElement))
+    assert.ok(await button('扫描本机规则', popup).evaluate((el) => el === document.activeElement))
     await p.keyboard.press('Escape')
-    assert.ok(await button('管理', bar).evaluate((el) => el === document.activeElement))
+    assert.ok(await button('导入', bar).evaluate((el) => el === document.activeElement))
   }
   assert.deepEqual(fileList(root), untouched)
   seed(f)
@@ -89,11 +91,10 @@ export async function menus(f) {
     assert.ok(await button('预览同步', dialog).isDisabled())
     await leave()
   }
-  await click('管理', bar)
-  await click('批量同步', popup)
-  await click('同步到工具', popup)
+  await click('高级管理', bar)
+  await click('同步到工具', dialog)
   await heading('同步到工具', dialog)
-  await leave('管理')
+  await leave('高级管理')
   await field('当前列表内搜索').fill('没有这篇')
   await heading('没有符合条件的条目')
   await click('类型 · Skills')
@@ -113,6 +114,7 @@ export async function directAndLateRead(f) {
   assert.equal(await p.locator('.asset-row').count(), 2)
   assert.equal(await button(/^Skills/, index).getAttribute('aria-pressed'), 'true')
   await button('类型 · Skills').waitFor()
+  if (!f.mobile) await hit(p.locator('.more-filters'))
   await filters.selectOption('Agent 规则')
   assert.equal(await p.locator('.asset-row').count(), 3)
   await click('类型 · Agent 规则')
